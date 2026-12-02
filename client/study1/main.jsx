@@ -218,7 +218,12 @@ function App() {
   return (
     <GameContext.Provider value={GAME}>
       <div data-scroller className="h-screen overflow-auto bg-paper">
-        {screen}
+        <div className="flex min-h-full flex-col">
+          <div className="flex-1">{screen}</div>
+          <footer className="w-full max-w-4xl mx-auto px-4 sm:px-6 pb-5 text-center text-[12px] text-muted">
+            Disclaimer: Other player is simulated.
+          </footer>
+        </div>
       </div>
     </GameContext.Provider>
   );
