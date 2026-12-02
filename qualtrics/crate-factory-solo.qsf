@@ -53,13 +53,635 @@
       "Payload": {
         "Flow": [
           {
+            "Type": "EmbeddedData",
+            "FlowID": "FL_3",
+            "EmbeddedData": [
+              {
+                "Description": "configs",
+                "Type": "Recipient",
+                "Field": "configs",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_v",
+                "Type": "Recipient",
+                "Field": "cf_v",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_total",
+                "Type": "Recipient",
+                "Field": "cf_total",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_screened",
+                "Type": "Recipient",
+                "Field": "cf_screened",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_pid",
+                "Type": "Recipient",
+                "Field": "cf_pid",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_configs",
+                "Type": "Recipient",
+                "Field": "cf_configs",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_order",
+                "Type": "Recipient",
+                "Field": "cf_order",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_paid",
+                "Type": "Recipient",
+                "Field": "cf_paid",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_quiz",
+                "Type": "Recipient",
+                "Field": "cf_quiz",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_attention",
+                "Type": "Recipient",
+                "Field": "cf_attention",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_resumes",
+                "Type": "Recipient",
+                "Field": "cf_resumes",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_start",
+                "Type": "Recipient",
+                "Field": "cf_start",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_end",
+                "Type": "Recipient",
+                "Field": "cf_end",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r01",
+                "Type": "Recipient",
+                "Field": "cf_r01",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r02",
+                "Type": "Recipient",
+                "Field": "cf_r02",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r03",
+                "Type": "Recipient",
+                "Field": "cf_r03",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r04",
+                "Type": "Recipient",
+                "Field": "cf_r04",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r05",
+                "Type": "Recipient",
+                "Field": "cf_r05",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r06",
+                "Type": "Recipient",
+                "Field": "cf_r06",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r07",
+                "Type": "Recipient",
+                "Field": "cf_r07",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r08",
+                "Type": "Recipient",
+                "Field": "cf_r08",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r09",
+                "Type": "Recipient",
+                "Field": "cf_r09",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r10",
+                "Type": "Recipient",
+                "Field": "cf_r10",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r11",
+                "Type": "Recipient",
+                "Field": "cf_r11",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r12",
+                "Type": "Recipient",
+                "Field": "cf_r12",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r13",
+                "Type": "Recipient",
+                "Field": "cf_r13",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r14",
+                "Type": "Recipient",
+                "Field": "cf_r14",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r15",
+                "Type": "Recipient",
+                "Field": "cf_r15",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r16",
+                "Type": "Recipient",
+                "Field": "cf_r16",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r17",
+                "Type": "Recipient",
+                "Field": "cf_r17",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r18",
+                "Type": "Recipient",
+                "Field": "cf_r18",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r19",
+                "Type": "Recipient",
+                "Field": "cf_r19",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r20",
+                "Type": "Recipient",
+                "Field": "cf_r20",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r21",
+                "Type": "Recipient",
+                "Field": "cf_r21",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r22",
+                "Type": "Recipient",
+                "Field": "cf_r22",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r23",
+                "Type": "Recipient",
+                "Field": "cf_r23",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r24",
+                "Type": "Recipient",
+                "Field": "cf_r24",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r25",
+                "Type": "Recipient",
+                "Field": "cf_r25",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r26",
+                "Type": "Recipient",
+                "Field": "cf_r26",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_v",
+                "Type": "Recipient",
+                "Field": "__js_cf_v",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_total",
+                "Type": "Recipient",
+                "Field": "__js_cf_total",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_screened",
+                "Type": "Recipient",
+                "Field": "__js_cf_screened",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_pid",
+                "Type": "Recipient",
+                "Field": "__js_cf_pid",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_configs",
+                "Type": "Recipient",
+                "Field": "__js_cf_configs",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_order",
+                "Type": "Recipient",
+                "Field": "__js_cf_order",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_paid",
+                "Type": "Recipient",
+                "Field": "__js_cf_paid",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_quiz",
+                "Type": "Recipient",
+                "Field": "__js_cf_quiz",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_attention",
+                "Type": "Recipient",
+                "Field": "__js_cf_attention",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_resumes",
+                "Type": "Recipient",
+                "Field": "__js_cf_resumes",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_start",
+                "Type": "Recipient",
+                "Field": "__js_cf_start",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_end",
+                "Type": "Recipient",
+                "Field": "__js_cf_end",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r01",
+                "Type": "Recipient",
+                "Field": "__js_cf_r01",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r02",
+                "Type": "Recipient",
+                "Field": "__js_cf_r02",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r03",
+                "Type": "Recipient",
+                "Field": "__js_cf_r03",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r04",
+                "Type": "Recipient",
+                "Field": "__js_cf_r04",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r05",
+                "Type": "Recipient",
+                "Field": "__js_cf_r05",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r06",
+                "Type": "Recipient",
+                "Field": "__js_cf_r06",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r07",
+                "Type": "Recipient",
+                "Field": "__js_cf_r07",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r08",
+                "Type": "Recipient",
+                "Field": "__js_cf_r08",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r09",
+                "Type": "Recipient",
+                "Field": "__js_cf_r09",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r10",
+                "Type": "Recipient",
+                "Field": "__js_cf_r10",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r11",
+                "Type": "Recipient",
+                "Field": "__js_cf_r11",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r12",
+                "Type": "Recipient",
+                "Field": "__js_cf_r12",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r13",
+                "Type": "Recipient",
+                "Field": "__js_cf_r13",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r14",
+                "Type": "Recipient",
+                "Field": "__js_cf_r14",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r15",
+                "Type": "Recipient",
+                "Field": "__js_cf_r15",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r16",
+                "Type": "Recipient",
+                "Field": "__js_cf_r16",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r17",
+                "Type": "Recipient",
+                "Field": "__js_cf_r17",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r18",
+                "Type": "Recipient",
+                "Field": "__js_cf_r18",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r19",
+                "Type": "Recipient",
+                "Field": "__js_cf_r19",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r20",
+                "Type": "Recipient",
+                "Field": "__js_cf_r20",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r21",
+                "Type": "Recipient",
+                "Field": "__js_cf_r21",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r22",
+                "Type": "Recipient",
+                "Field": "__js_cf_r22",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r23",
+                "Type": "Recipient",
+                "Field": "__js_cf_r23",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r24",
+                "Type": "Recipient",
+                "Field": "__js_cf_r24",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r25",
+                "Type": "Recipient",
+                "Field": "__js_cf_r25",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r26",
+                "Type": "Recipient",
+                "Field": "__js_cf_r26",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              }
+            ]
+          },
+          {
             "ID": "BL_1EWwCdXQlYQANgy",
             "Type": "Block",
             "FlowID": "FL_2"
           }
         ],
         "Properties": {
-          "Count": 2
+          "Count": 3
         },
         "FlowID": "FL_1",
         "Type": "Root"
@@ -160,7 +782,7 @@
       "SecondaryAttribute": "Crate Factory game",
       "TertiaryAttribute": null,
       "Payload": {
-        "QuestionText": "<iframe src=\"https://crate-factory.vercel.app/?configs=${e://Field/configs}&amp;pid=${e://Field/ResponseID}\" style=\"width:100%;height:85vh;border:0;\" title=\"Crate Factory\"></iframe>",
+        "QuestionText": "<div class=\"cf-placeholder\">Loading the game…</div>",
         "DataExportTag": "game",
         "QuestionType": "DB",
         "Selector": "TB",
@@ -182,7 +804,7 @@
         "NextChoiceId": 4,
         "NextAnswerId": 1,
         "QuestionID": "QID1",
-        "QuestionJS": "Qualtrics.SurveyEngine.addOnload(function () {\n  var q = this;\n  q.hideNextButton();\n  window.addEventListener(\"message\", function (e) {\n    if (!e.data || e.data.source !== \"crate-factory\") return;\n    var total = String(e.data.data.bonusDollars);\n    var data = JSON.stringify(e.data.data);\n    // Classic layouts use setEmbeddedData; the New Survey Taking Experience uses setJSEmbeddedData (saved as __js_ fields).\n    try { Qualtrics.SurveyEngine.setEmbeddedData(\"cf_total\", total); Qualtrics.SurveyEngine.setEmbeddedData(\"cf_data\", data); } catch (err) {}\n    try { Qualtrics.SurveyEngine.setJSEmbeddedData(\"cf_total\", total); Qualtrics.SurveyEngine.setJSEmbeddedData(\"cf_data\", data); } catch (err) {}\n    q.showNextButton();\n    q.clickNextButton();\n  });\n});"
+        "QuestionJS": "Qualtrics.SurveyEngine.addOnload(function () {\n  var q = this;\n  var done = false;\n  q.hideNextButton();\n\n  // The game, full-window over the survey page. Piped text is filled in by Qualtrics.\n  var frame = document.createElement(\"iframe\");\n  frame.src = \"https://bobalab-crate-factory-game.vercel.app/?configs=\" + encodeURIComponent(\"${e://Field/configs}\") +\n    \"&pid=\" + encodeURIComponent(\"${e://Field/ResponseID}\");\n  frame.title = \"Crate Factory\";\n  frame.setAttribute(\"allow\", \"fullscreen\");\n  frame.style.cssText = \"position:fixed; top:0; left:0; width:100vw; height:100vh; border:0; \" +\n    \"z-index:2147483647; background:#f3f0e8;\";\n  document.body.appendChild(frame);\n\n  window.addEventListener(\"message\", function (e) {\n    // Only results from the game's own site, and only once.\n    if (e.origin !== \"https://bobalab-crate-factory-game.vercel.app\") return;\n    if (!e.data || e.data.source !== \"crate-factory\" || !e.data.fields || done) return;\n    done = true;\n    var f = e.data.fields;\n    for (var k in f) {\n      if (!/^cf_[a-z0-9_]+$/.test(k)) continue;\n      var v = String(f[k]);\n      // Classic layouts use setEmbeddedData; the New Survey Taking Experience uses setJSEmbeddedData (saved as __js_ fields).\n      try { Qualtrics.SurveyEngine.setEmbeddedData(k, v); } catch (err) {}\n      try { Qualtrics.SurveyEngine.setJSEmbeddedData(k, v); } catch (err) {}\n    }\n    if (frame.parentNode) frame.parentNode.removeChild(frame);\n    q.showNextButton();\n    q.clickNextButton();\n  });\n});"
       }
     },
     {

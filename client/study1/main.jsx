@@ -25,7 +25,7 @@ import "@unocss/reset/tailwind-compat.css";
 import "virtual:uno.css";
 import "../src/index.css";
 import { ARM_IDS, STUDY1_BLOCKS, STUDY1_CONFIGS, TABLES, loadArm } from "../../shared/arms/index.js";
-import { armSummary, roundNumbers, roundRecord } from "../../shared/record.js";
+import { armSummary, qualtricsFields, roundNumbers, roundRecord } from "../../shared/record.js";
 import { bonusDollars, formatCost, formatDollars } from "../../shared/rules.js";
 import { GameContext, makeRoles } from "../game/context";
 import { Attention, BlockIntro, Note } from "../game/instructions";
@@ -242,7 +242,8 @@ function Done({ data }) {
       .catch((error) => console.error("Could not save completed study data to Firebase", error))
       .finally(() => {
         if (!active) return;
-        if (embedded) window.parent.postMessage({ source: "crate-factory", data }, "*");
+        // `fields` is what the Qualtrics script saves; `data` is the full result.
+        if (embedded) window.parent.postMessage({ source: "crate-factory", fields: qualtricsFields(data), data }, "*");
         if (returnUrl) {
           const url = new URL(returnUrl);
           url.searchParams.set("cf_total", data.bonusDollars);
