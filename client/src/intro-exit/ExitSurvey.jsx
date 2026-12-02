@@ -41,8 +41,7 @@ export function ExitSurvey({ next }) {
           <strong>{player.id}</strong>.
         </p>
         <p className="pt-1">
-          Your final <strong>bonus</strong> is in addition of the{" "}
-          <strong>1 base reward</strong> for completing the HIT.
+          Your total pay includes <strong>$6 participation pay</strong> plus the six round bonuses shown above.
         </p>
       </Alert>
 

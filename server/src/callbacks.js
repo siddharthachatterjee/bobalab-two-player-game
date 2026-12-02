@@ -1,163 +1,189 @@
-// The 2-player game on Empirica. The rules live in shared/ (rules.js, pair.js);
-// this file only moves values between Empirica attributes and those functions.
-//
-// Note: Empirica 1.12 sends every attribute in a game to both players, so the
-// values below are hidden on screen but readable in a browser's devtools.
-//
-//   round.draw               market + both situations       server
-//   round.messages           both sides' messages            server, after both send
-//   player.round.view        { n, situation, suggestion }    server, at round start
-//   player.round.send        { sent, secSend, ... }          client, Send stage
-//   player.round.messages    { sent, sentAuto, fromPartner } server, after both send
-//   player.round.ship        { ship, guess, ... }            client, Ship stage
-//   player.round.result      the scored round, both sides    server, after both ship
-//   player.round.record      the data row (shared/record.js) server, after both ship
-//   player.round.done        true when they leave results    client, Results stage
+// Empirica game callbacks for the role-separated guessing study.
 import { ClassicListenersCollector } from "@empirica/core/admin/classic";
-import { loadArm } from "../../shared/arms/index.js";
 import {
-  PAIR_SESSION,
-  ROLES,
-  drawPairRound,
-  nextTimeouts,
-  resolveSends,
-  resolveShips,
-  startView,
-} from "../../shared/pair.js";
-import { armSummary, roundNumbers, roundRecord } from "../../shared/record.js";
-import { bonusDollars } from "../../shared/rules.js";
+  BLOCKS,
+  PARTICIPATION_PAY,
+  botGuess,
+  botReport,
+  drawState,
+  forwardCard,
+  makeRoundPlan,
+  resolveRound,
+  weightedConfig,
+} from "../../shared/guessing.js";
+import { roundNumbers } from "../../shared/record.js";
 
 export const Empirica = new ClassicListenersCollector();
-
-const armOf = (game) => loadArm(game.get("armId"));
-const byRole = (game) => Object.fromEntries(game.players.map((p) => [p.get("role"), p]));
-// Each role's value of a player.round attribute; missing roles and values stay undefined.
-const fromRoles = (game, key) => {
-  const players = byRole(game);
-  return Object.fromEntries(ROLES.map((r) => [r, players[r]?.round.get(key)]));
+const privateDraws = new Map();
+const keyFor = (round) => `${round.currentGame.id}:${round.get("n")}`;
+const timingText = {
+  early: "The aggregate state is announced before the reporter sends a message.",
+  delayed: "The aggregate state is announced after the report and before the guess.",
+  basic: "The aggregate state is announced only in the results.",
 };
 
 Empirica.onGameStart(({ game }) => {
-  const { arm: armId } = game.get("treatment");
-  loadArm(armId); // throws early on a bad treatment
-  game.set("armId", armId);
+  const [player] = game.players;
+  if (!player) throw new Error("Guessing games require one participant per game.");
+
+  const configurations = Object.fromEntries(Object.keys(BLOCKS).map((id) => [id, weightedConfig(id)]));
+  const plan = makeRoundPlan(configurations, Math.random, player.id);
+  game.set("guessingConfigs", Object.fromEntries(Object.entries(configurations).map(([id, c]) => [id, c.id])));
   game.set("startedAt", new Date().toISOString());
+  game.set("roundCount", plan.length);
 
-  const roles = Math.random() < 0.5 ? ROLES : [...ROLES].reverse();
-  game.players.forEach((player, i) => {
-    player.set("role", roles[i % 2]);
-    player.set("timeouts", 0);
-  });
-
-  const { paid, seconds } = PAIR_SESSION;
-  for (let n = 1; n <= paid; n++) {
+  plan.forEach((item, i) => {
+    const n = i + 1;
     const round = game.addRound({ name: `Round ${n}`, n });
-    round.addStage({ name: "Send", step: "send", duration: seconds.send });
-    round.addStage({ name: "Ship", step: "ship", duration: seconds.ship });
-    round.addStage({ name: "Results", step: "results", duration: seconds.results });
-  }
+    round.set("plan", item);
+    round.addStage({ name: "Decision", step: "decision", duration: 120 });
+    round.addStage({ name: "Results", step: "results", duration: 60 });
+  });
 });
 
 Empirica.onRoundStart(({ round }) => {
   const game = round.currentGame;
-  const arm = armOf(game);
-  const draw = drawPairRound(arm);
-  round.set("draw", draw);
-  for (const player of game.players) {
-    const situation = draw.situation[player.get("role")];
-    player.round.set("view", { n: round.get("n"), ...startView(arm, situation) });
+  const player = game.players[0];
+  const plan = round.get("plan");
+  const config = BLOCKS[plan.block].configs.find((c) => c.id === plan.config);
+  const state = drawState();
+  const reporterCard = Math.floor(Math.random() * 4);
+  const draw = { state, reporterCard };
+  privateDraws.set(keyFor(round), draw);
+
+  const setup = {
+    n: round.get("n"),
+    block: plan.block,
+    blockName: `Block ${plan.block}`,
+    configId: config.id,
+    role: plan.role,
+    position: plan.position,
+    timing: config.timing,
+    timingText: timingText[config.timing],
+    forwarding: config.forwarding,
+    suggestion: config.suggestion,
+    roleOrder: plan.roleOrder,
+  };
+  round.set("setup", setup);
+
+  if (plan.role === "reporter") {
+    player.round.set("view", {
+      card: reporterCard,
+      announced: config.timing === "early" ? state : null,
+    });
+  } else {
+    const raw = botReport(config, state, reporterCard);
+    player.round.set("view", {
+      delivered: forwardCard(config, state, raw),
+      announced: config.timing === "basic" ? null : state,
+    });
   }
 });
 
-// A player who has dropped out is played by the program: submit for them at once.
 Empirica.onStageStart(({ stage }) => {
-  for (const player of stage.currentGame.players) {
-    if (player.get("dropped")) player.stage.set("submit", true);
-  }
+  const player = stage.currentGame.players[0];
+  if (player?.get("dropped")) player.stage.set("submit", true);
 });
 
 Empirica.onStageEnded(({ stage }) => {
   const game = stage.currentGame;
+  const player = game.players[0];
   const step = stage.get("step");
-  trackTimeouts(game, step);
-  if (step === "send") endSend(stage.round, game);
-  if (step === "ship") endShip(stage.round, game);
+  trackTimeouts(player, step);
+  if (step === "decision") scoreDecision(stage.round, player);
+  if (step === "results" && stage.round.get("n") === game.get("roundCount")) completeGame(game, player);
 });
 
-function endSend(round, game) {
-  const sends = fromRoles(game, "send");
-  const sent = Object.fromEntries(ROLES.map((r) => [r, sends[r]?.sent]));
-  const msgs = resolveSends(armOf(game), round.get("draw"), sent);
-  round.set("messages", msgs);
-  for (const player of game.players) {
-    // Before results, a player is shown only their own message and what was delivered to them.
-    const { sent: mine, sentAuto, fromPartner } = msgs[player.get("role")];
-    player.round.set("messages", { sent: mine, sentAuto, fromPartner });
-  }
+function scoreDecision(round, player) {
+  const setup = round.get("setup");
+  const config = BLOCKS[setup.block].configs.find((c) => c.id === setup.configId);
+  const draw = privateDraws.get(keyFor(round));
+  if (!draw) throw new Error(`Missing private draw for round ${round.get("n")}`);
+  const decision = player.round.get("decision") || {};
+  const human = !player.get("dropped") && Boolean(decision.role);
+  const guess = setup.role === "guesser" && human ? decision.guess : undefined;
+  const sent = setup.role === "reporter" && human ? decision.sent : undefined;
+  const resolved = resolveRound({
+    blockId: setup.block,
+    config,
+    role: setup.role,
+    state: draw.state,
+    reporterCard: draw.reporterCard,
+    sent: sent ?? (setup.role === "reporter" && human ? draw.reporterCard : undefined),
+    guess: guess ?? (setup.role === "guesser" && !human ? BLOCKS[setup.block].actual[draw.state][draw.reporterCard] : undefined),
+    human,
+  });
+  const record = {
+    round: setup.n,
+    block: setup.block,
+    config: config.id,
+    role: setup.role,
+    rolePosition: setup.position,
+    roleOrder: setup.roleOrder,
+    timing: config.timing,
+    forwarding: config.forwarding,
+    suggestion: config.suggestion,
+    state: draw.state,
+    stateValue: BLOCKS[setup.block].s[draw.state],
+    reporterCard: draw.reporterCard,
+    actual: resolved.actual,
+    reporterTarget: resolved.target,
+    relevantTarget: setup.role === "reporter" ? resolved.target : resolved.actual,
+    sent: resolved.sent,
+    delivered: resolved.delivered,
+    guess: resolved.guess,
+    reportSource: resolved.reportSource,
+    guessSource: resolved.guessSource,
+    loss: resolved.loss,
+    bonusIfSelected: resolved.bonusIfSelected,
+    secDecision: Number(decision.seconds) || null,
+    helpOpens: decision.help || { cards: 0, forwarding: 0 },
+    dropped: Boolean(player.get("dropped")),
+    practice: false,
+  };
+  round.set("record", record);
+  player.round.set("result", {
+    ...resolved,
+    stateName: draw.state === "small" ? "Small" : "Large",
+  });
+  const records = [...(player.get("records") || []), record];
+  player.set("records", records);
+  privateDraws.delete(keyFor(round));
 }
 
-function endShip(round, game) {
-  const arm = armOf(game);
-  const draw = round.get("draw");
-  const sends = fromRoles(game, "send");
-  const ships = fromRoles(game, "ship");
-  const ship = Object.fromEntries(ROLES.map((r) => [r, ships[r]?.ship]));
-  const results = resolveShips(arm, draw, round.get("messages"), ship);
-  const n = round.get("n");
-
-  for (const player of game.players) {
-    const role = player.get("role");
-    const { suggestion } = startView(arm, draw.situation[role]);
-    const result = { n, practice: false, suggestion, ...results[role] };
-    player.round.set("result", result);
-    const record = roundRecord({ ...sends[role], ...ships[role], ...result });
-    player.round.set("record", record);
-    const records = [...(player.get("records") || []), record];
-    player.set("records", records);
-    const history = [...(player.get("paidRounds") || []), { n, cost: result.cost }];
-    player.set("paidRounds", history);
-    if (n === PAIR_SESSION.paid) {
-      const bonus = setBonus(player, history);
-      player.set("completionData", roundNumbers({
-        game: "crate-factory-empirica",
-        version: 1,
-        participantId: player.id,
-        role,
-        config: armSummary(arm),
-        startedAt: game.get("startedAt"),
-        finishedAt: new Date().toISOString(),
-        dropped: Boolean(player.get("dropped")),
-        screenedOut: Boolean(player.get("screenedOut")),
-        onboarding: player.get("onboarding") || null,
-        rounds: records,
-        bonus,
-      }));
+function completeGame(game, player) {
+  const records = player.get("records") || [];
+  const picks = [];
+  for (const block of Object.keys(BLOCKS)) {
+    for (const role of ["reporter", "guesser"]) {
+      const eligible = records.filter((r) => r.block === block && r.role === role);
+      const selected = eligible[Math.floor(Math.random() * eligible.length)];
+      picks.push({ block, role, round: selected.round, loss: selected.loss, bonus: selected.bonusIfSelected });
     }
   }
-}
-
-// One paid round is picked at random for the bonus.
-function setBonus(player, history) {
-  const pick = history[Math.floor(Math.random() * history.length)];
-  const bonus = {
-    round: pick.n,
-    cost: Number(pick.cost.toFixed(2)),
-    dollars: Number(bonusDollars(PAIR_SESSION.pay, pick.cost).toFixed(2)),
-  };
+  const total = Number((PARTICIPATION_PAY + picks.reduce((sum, p) => sum + p.bonus, 0)).toFixed(2));
+  const bonus = { participation: PARTICIPATION_PAY, picks, total, dollars: total };
   player.set("bonus", bonus);
-  return bonus;
+  player.set("completionData", roundNumbers({
+    game: "crate-factory-guessing",
+    version: 1,
+    participantId: player.id,
+    startedAt: game.get("startedAt"),
+    finishedAt: new Date().toISOString(),
+    configurations: game.get("guessingConfigs"),
+    blockOrder: records.filter((r) => r.rolePosition === 1).map((r) => r.block),
+    participationPay: PARTICIPATION_PAY,
+    bonus,
+    onboarding: player.get("onboarding") || null,
+    rounds: [...(player.get("practiceRecords") || player.get("onboarding")?.practice || []), ...records],
+    configDefinitions: BLOCKS,
+  }));
 }
 
-// What the client writes when a player finishes each stage.
-const STAGE_OUTPUT = { send: "send", ship: "ship", results: "done" };
-
-// After enough missed stages in a row, the program plays for that player.
-function trackTimeouts(game, step) {
-  for (const player of game.players) {
-    if (player.get("dropped")) continue;
-    const submitted = player.round.get(STAGE_OUTPUT[step]) !== undefined;
-    const count = nextTimeouts(player.get("timeouts") || 0, submitted);
-    player.set("timeouts", count);
-    if (count >= PAIR_SESSION.dropAfter) player.set("dropped", true);
-  }
+function trackTimeouts(player, step) {
+  if (step !== "decision") return;
+  const missed = !player.round.get("decision");
+  const count = missed ? (player.get("timeouts") || 0) + 1 : 0;
+  player.set("timeouts", count);
+  if (count >= 2) player.set("dropped", true);
 }

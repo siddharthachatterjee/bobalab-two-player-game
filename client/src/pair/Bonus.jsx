@@ -2,7 +2,7 @@
 // participant arrived with ?return=<url> (e.g. from Qualtrics).
 import { usePlayer } from "@empirica/core/player/classic/react";
 import React, { useEffect } from "react";
-import { formatCost, formatDollars } from "../../../shared/rules.js";
+import { formatDollars } from "../../../shared/rules.js";
 import { Button, H2, Kicker, P, Page } from "../../game/parts";
 import { saveCompletedGame } from "../firebase";
 
@@ -41,15 +41,17 @@ export function Bonus({ next }) {
       <div>
         <Kicker>All done</Kicker>
         {bonus ? (
-          <H2>
-            Round {bonus.round} was picked: cost {formatCost(bonus.cost)}, bonus {formatDollars(bonus.dollars)}
-          </H2>
+          <>
+            <H2>Your total pay: {formatDollars(bonus.total)}</H2>
+            <P>${bonus.participation.toFixed(2)} participation pay plus six selected round bonuses.</P>
+            <ul className="mt-3 space-y-1 text-sm">{bonus.picks.map((pick) => <li key={`${pick.block}-${pick.role}`}>Block {pick.block}, {pick.role}, round {pick.round}: loss {pick.loss}, bonus ${pick.bonus.toFixed(4)}</li>)}</ul>
+          </>
         ) : (
           <H2>The game ended early</H2>
         )}
         <P className="mt-2">
           {player.get("dropped")
-            ? "A computer program played your plant after you were away, so your bonus may be reduced. "
+            ? "A computer program filled in decisions after you missed two rounds. "
             : ""}
           Thanks for playing. Your completion code is <span className="font-mono text-ink">{player.id}</span>.
         </P>
