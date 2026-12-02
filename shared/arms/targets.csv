@@ -47,30 +47,30 @@ B127,0,Large increase,0.4,125.0,175.0,0
 B127,1,Small increase,0.09999999999999998,25.0,75.0,1
 B127,2,Small decrease,0.09999999999999998,-25.0,-75.0,2
 B127,3,Large decrease,0.4,-125.0,-175.0,3
-B180,0,Large increase,0.1,75.0,125.0,0
+B180,0,Always increase,0.1,75.0,125.0,0
 B180,1,Increase if high,0.4,-25.0,25.0,1
-B180,2,Increase if low,0.4,25.0,-25.0,2
-B180,3,Large decrease,0.1,-75.0,-125.0,3
-B185,0,Large increase,0.25,75.0,125.0,0
+B180,2,Decrease if high,0.4,25.0,-25.0,2
+B180,3,Always decrease,0.1,-75.0,-125.0,3
+B185,0,Always increase,0.25,75.0,125.0,0
 B185,1,Increase if high,0.25,-25.0,25.0,1
-B185,2,Increase if low,0.25,25.0,-25.0,2
-B185,3,Large decrease,0.25,-75.0,-125.0,3
-B197,0,Large increase,0.4,75.0,125.0,0
+B185,2,Decrease if high,0.25,25.0,-25.0,2
+B185,3,Always decrease,0.25,-75.0,-125.0,3
+B197,0,Always increase,0.4,75.0,125.0,0
 B197,1,Increase if high,0.09999999999999998,-25.0,25.0,1
-B197,2,Increase if low,0.09999999999999998,25.0,-25.0,2
-B197,3,Large decrease,0.4,-75.0,-125.0,3
-B200,0,Large increase,0.4,75.0,125.0,0
+B197,2,Decrease if high,0.09999999999999998,25.0,-25.0,2
+B197,3,Always decrease,0.4,-75.0,-125.0,3
+B200,0,Always increase,0.4,75.0,125.0,0
 B200,1,Increase if high,0.09999999999999998,-25.0,25.0,1
-B200,2,Increase if low,0.09999999999999998,25.0,-25.0,2
-B200,3,Large decrease,0.4,-75.0,-125.0,3
-B208,0,Large increase,0.4,75.0,125.0,0
+B200,2,Decrease if high,0.09999999999999998,25.0,-25.0,2
+B200,3,Always decrease,0.4,-75.0,-125.0,3
+B208,0,Always increase,0.4,75.0,125.0,0
 B208,1,Increase if high,0.09999999999999998,-25.0,25.0,1
-B208,2,Increase if low,0.09999999999999998,25.0,-25.0,2
-B208,3,Large decrease,0.4,-75.0,-125.0,3
-B209,0,Large increase,0.4,75.0,125.0,0
+B208,2,Decrease if high,0.09999999999999998,25.0,-25.0,2
+B208,3,Always decrease,0.4,-75.0,-125.0,3
+B209,0,Always increase,0.4,75.0,125.0,0
 B209,1,Increase if high,0.09999999999999998,-25.0,25.0,1
-B209,2,Increase if low,0.09999999999999998,25.0,-25.0,2
-B209,3,Large decrease,0.4,-75.0,-125.0,3
+B209,2,Decrease if high,0.09999999999999998,25.0,-25.0,2
+B209,3,Always decrease,0.4,-75.0,-125.0,3
 B251,0,Large increase,0.1,60.0,90.0,0
 B251,1,Small decrease,0.4,-40.0,-10.0,2
 B251,2,Small increase,0.4,40.0,10.0,1
@@ -95,3 +95,15 @@ B284,0,Large increase,0.4,60.0,90.0,0
 B284,1,Small decrease,0.09999999999999998,-40.0,-10.0,2
 B284,2,Small increase,0.09999999999999998,40.0,10.0,1
 B284,3,Large decrease,0.4,-60.0,-90.0,3
+P1,0,Large increase,0.25,105.0,135.0,0
+P1,1,Small increase,0.25,5.0,35.0,1
+P1,2,Small decrease,0.25,-5.0,-35.0,2
+P1,3,Large decrease,0.25,-105.0,-135.0,3
+P2,0,Always increase,0.1,55.0,125.0,0
+P2,1,Increase if high,0.4,-45.0,25.0,1
+P2,2,Decrease if high,0.4,45.0,-25.0,2
+P2,3,Always decrease,0.1,-55.0,-125.0,3
+P3,0,Always increase,0.4,75.0,125.0,0
+P3,1,Increase if high,0.1,-25.0,25.0,1
+P3,2,Decrease if high,0.1,25.0,-25.0,2
+P3,3,Always decrease,0.4,-75.0,-125.0,3

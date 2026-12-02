@@ -4,8 +4,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   MARKET_NAMES,
+  bestExpected,
+  bonusDollars,
   clampShip,
   expectedCost,
+  formatDollars,
+  marketKnownAtSend,
+  marketKnownAtShip,
   formatCost,
   formatCrates,
   partnerCost,
@@ -22,12 +27,14 @@ import {
   P,
   CostModal,
   Section,
-  SituationTable,
-  Targets,
+  CRATE_KEY,
+  SituationCard,
+  SituationsModal,
   Kicker,
   forwardingLabel,
+  timingText,
 } from "./parts";
-import { useRoles } from "./context";
+import { useGame, useRoles } from "./context";
 
 const useStartTime = () => useRef(performance.now()).current;
 const secondsSince = (t) => Math.round(performance.now() - t) / 1000;
@@ -36,7 +43,7 @@ const dist = (a, b) => Number(Math.abs(a - b).toFixed(1));
 // Counts how often each help modal is opened, for the data.
 function useHelp() {
   const [open, setOpen] = useState(null);
-  const counts = useRef({ forwarding: 0, cost: 0 });
+  const counts = useRef({ forwarding: 0, cost: 0, situations: 0 });
   const show = (k) => {
     counts.current[k] += 1;
     setOpen(k);
@@ -47,36 +54,44 @@ function useHelp() {
 function HelpModals({ arm, help }) {
   if (help.open === "forwarding") return <ForwardingModal arm={arm} onClose={help.close} />;
   if (help.open === "cost") return <CostModal arm={arm} onClose={help.close} />;
+  if (help.open === "situations") return <SituationsModal arm={arm} onClose={help.close} />;
   return null;
 }
 
 function Guide({ children }) {
   return (
     <div className="flex gap-3 rounded-lg bg-ink px-5 py-4 text-[15px] leading-relaxed text-surface">
-      <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-accent pt-1 shrink-0">Practice</span>
+      <span className="font-mono text-[12.5px] font-medium uppercase tracking-[0.08em] text-accent pt-0.5 shrink-0">Practice</span>
       <div>{children}</div>
     </div>
   );
 }
 
-// Your situation and both targets, marked as private.
-function YourSituation({ arm, situation }) {
-  const me = arm.situations[situation];
+// Your local orders as a card with both targets, marked as private.
+// market: the announced market, if the player knows it.
+function YourSituation({ arm, situation, market = null }) {
   return (
-    <div className="border-l-2 border-accent pl-3">
-      <Kicker>Your situation · secret</Kicker>
-      <div className="mt-1 text-[20px] font-semibold text-ink">{me.name}</div>
-      <div className="mt-0.5 flex flex-wrap gap-x-5 text-[14px] text-muted">
-        <span>
-          Target if low <span className="font-mono text-[18px] font-medium text-ink">{formatCrates(me.low)}</span> (
-          {pct(1 - arm.p)})
-        </span>
-        <span>
-          if high <span className="font-mono text-[18px] font-medium text-ink">{formatCrates(me.high)}</span> ({pct(arm.p)})
-        </span>
+    <div className="min-w-0 border-l-2 border-accent pl-3">
+      <Kicker>Your local orders · secret</Kicker>
+      <div className="mt-1">
+        <SituationCard arm={arm} situation={situation} market={market} />
       </div>
     </div>
   );
+}
+
+// The market, once announced; otherwise a reminder of when it will be.
+function MarketNote({ arm, round, known }) {
+  if (known)
+    return (
+      <div className="max-w-2xl rounded-lg border-l-4 border-l-accent border border-line bg-surface px-5 py-3 text-[16px] text-ink">
+        <Kicker>Demand announced</Kicker>
+        <div className="mt-1">
+          Demand this week is <b>{MARKET_NAMES[round.market].toLowerCase()}</b>.
+        </div>
+      </div>
+    );
+  return <p className="max-w-2xl text-[14px] text-muted">{timingText(arm)}</p>;
 }
 
 function Stat({ label, value, note, tone = "text-ink" }) {
@@ -100,69 +115,66 @@ export function Send({ arm, round, onDone }) {
   const [sent, setSent] = useState(null);
   const help = useHelp();
   const started = useStartTime();
+  const known = marketKnownAtSend(arm);
   return (
-    <div className="space-y-10">
+    <div className="space-y-8">
       {round.practice && (
         <Guide>
-          Your situation and targets are private. Choose the description the mediator will pass to {roles.partner}. You can send
+          Your local orders and targets are private. Choose the message the dispatcher will pass to {roles.partner}. You can send
           any of the four. Your cost always uses your real targets.
         </Guide>
       )}
       <H1>Send your message.</H1>
 
-      <section className="space-y-3">
-        <div>
-          <Section>Situations and probabilities</Section>
-          <P>Each plant faces one of these situations, drawn separately, with the probabilities below.</P>
-        </div>
-        <SituationTable arm={arm} />
-      </section>
+      <YourSituation arm={arm} situation={round.situation} market={known ? round.market : null} />
+      <MarketNote arm={arm} round={round} known={known} />
 
-      {round.suggestion !== null && (
-        <div className="max-w-2xl rounded-lg border border-line bg-surface px-5 py-4">
-          <Kicker>AI suggestion</Kicker>
-          <div className="mt-1 text-[17px] text-ink">
-            Send <span className="font-semibold">{situationName(arm, round.suggestion)}</span>.
+      <section className="max-w-2xl space-y-3">
+        <Section>What will you tell {roles.partner}?</Section>
+        {round.suggestion !== null && (
+          <div className="rounded-lg border border-line bg-surface px-5 py-3 text-[16px] text-ink">
+            <span className="font-semibold">AI suggestion:</span> Send “{situationName(arm, round.suggestion)}”
+            <span className="text-muted"> (the message matching your actual local orders).</span>
           </div>
-        </div>
-      )}
-
-      <div className="grid gap-8 md:grid-cols-[1fr_1.4fr]">
-        <div className="space-y-3">
-          <YourSituation arm={arm} situation={round.situation} />
-          <P>Only you can see your targets.</P>
-        </div>
-        <div className="space-y-3">
-          <Section>What message will you send?</Section>
-          <P>You may choose any of the four descriptions.</P>
-          <div role="radiogroup" aria-label="Message to send" className="space-y-2.5">
-            {arm.displayOrder.map((id) => {
-              const on = sent === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => setSent(id)}
-                  className={`w-full flex items-center gap-3 rounded-lg border-2 px-4 py-3 text-left text-[15px] text-ink transition-colors ${
-                    on ? "border-accent bg-surface font-semibold" : "border-line bg-transparent font-medium hover:border-ink/40"
-                  }`}
-                >
-                  <span className={`grid place-items-center h-4 w-4 rounded-full border-2 ${on ? "border-ink" : "border-faint"}`}>
-                    {on && <span className="h-2 w-2 rounded-full bg-ink" />}
+        )}
+        <div role="radiogroup" aria-label="Message to send" className="grid gap-2.5 sm:grid-cols-2">
+          {arm.displayOrder.map((id) => {
+            const on = sent === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setSent(id)}
+                className={`w-full flex items-center gap-3 rounded-lg border-2 px-4 py-3 text-left text-[15px] text-ink transition-colors ${
+                  on ? "border-accent bg-surface font-semibold" : "border-line bg-transparent font-medium hover:border-ink/40"
+                }`}
+              >
+                <span className={`grid place-items-center h-4 w-4 rounded-full border-2 ${on ? "border-ink" : "border-faint"}`}>
+                  {on && <span className="h-2 w-2 rounded-full bg-ink" />}
+                </span>
+                <span className="flex-1">
+                  <span className="block">{situationName(arm, id)}</span>
+                  <span className="block text-[13px] font-normal text-muted">
+                    Low {formatCrates(arm.situations[id].low)} · High {formatCrates(arm.situations[id].high)}
                   </span>
-                  {situationName(arm, id)}
-                </button>
-              );
-            })}
-          </div>
+                </span>
+              </button>
+            );
+          })}
         </div>
-      </div>
+        <p className="text-[13px] text-muted">
+          Under each message: the targets it stands for, in a low- and a high-demand week. Sending one doesn't change your own targets.
+        </p>
+        <div className="flex flex-wrap gap-x-5 gap-y-1">
+          <LinkButton onClick={() => help.show("situations")}>Show all four local orders</LinkButton>
+          <LinkButton onClick={() => help.show("forwarding")}>What does the dispatcher pass on?</LinkButton>
+        </div>
+      </section>
 
       <Footer>
         <span className="text-[14px] text-ink">{forwardingLabel(arm)}</span>
-        <LinkButton onClick={() => help.show("forwarding")}>What does the mediator send?</LinkButton>
         <span className="flex-1" />
         <Button
           disabled={sent === null}
@@ -180,10 +192,12 @@ export function Send({ arm, round, onDone }) {
 // ---------------------------------------------------------------- 2. Read & ship
 
 // A signed number box that accepts typing and arrow keys, clamped to [min, max].
+// value may be null: the box starts empty until the player types.
+const showCrates = (v) => (v === null ? "" : formatCrates(v).replace("−", "-"));
 function CrateInput({ value, onChange, min, max, label }) {
-  const [text, setText] = useState(formatCrates(value).replace("−", "-"));
+  const [text, setText] = useState(showCrates(value));
   useEffect(() => {
-    setText((t) => (Number(t) === value ? t : formatCrates(value).replace("−", "-")));
+    setText((t) => (t !== "" && Number(t) === value ? t : showCrates(value)));
   }, [value]);
   const commit = (t) => {
     const v = Number(t.replace("−", "-"));
@@ -199,11 +213,12 @@ function CrateInput({ value, onChange, min, max, label }) {
         setText(e.target.value);
         commit(e.target.value);
       }}
-      onBlur={() => setText(formatCrates(value).replace("−", "-"))}
+      placeholder="—"
+      onBlur={() => setText(showCrates(value))}
       onKeyDown={(e) => {
         if (e.key === "ArrowUp" || e.key === "ArrowDown") {
           e.preventDefault();
-          onChange(Math.max(min, Math.min(max, value + (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 10 : 1))));
+          onChange(Math.max(min, Math.min(max, (value ?? 0) + (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 10 : 1))));
         }
       }}
       className="h-12 w-28 rounded-md border border-ink/30 bg-surface px-3 font-mono text-[20px] tabular-nums text-ink focus:border-accent focus:outline-none"
@@ -211,29 +226,53 @@ function CrateInput({ value, onChange, min, max, label }) {
   );
 }
 
+// A whole-number percentage box, empty until the player types.
+function PercentInput({ value, onChange, label }) {
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      aria-label={label}
+      value={value === null ? "" : String(value)}
+      placeholder="—"
+      onChange={(e) => {
+        const t = e.target.value.replace(/[^0-9]/g, "");
+        onChange(t === "" ? null : Math.min(100, Number(t)));
+      }}
+      className="h-12 w-20 rounded-md border border-ink/30 bg-surface px-3 font-mono text-[20px] tabular-nums text-ink focus:border-accent focus:outline-none"
+    />
+  );
+}
+
 // Expected cost for every shipment, with the current one marked. Click or drag to set it.
-function CostChart({ arm, situation, guess, ship, onShip }) {
+function CostChart({ arm, situation, guess, ship, onShip, pHigh }) {
   const W = 420;
   const H = 210;
   const pad = { l: 44, r: 22, t: 26, b: 34 };
+  // Show the useful range: 90 crates either side of the cheapest shipment, widened to
+  // include the current one. (The full −175…+175 range made costs near the bottom look flat.)
+  const best = bestExpected(arm, situation, guess, pHigh);
+  const lo = Math.max(arm.min, Math.floor(Math.min(best - 90, ship - 20) / 10) * 10);
+  const hi = Math.min(arm.max, Math.ceil(Math.max(best + 90, ship + 20) / 10) * 10);
   const xs = [];
-  for (let a = arm.min; a <= arm.max; a += 5) xs.push(a);
-  const ys = xs.map((a) => expectedCost(arm, a, situation, guess));
+  for (let a = lo; a <= hi; a += 2) xs.push(a);
+  const ys = xs.map((a) => expectedCost(arm, a, situation, guess, pHigh));
   const yLow = 0;
-  const yHigh = Math.ceil(Math.max(...ys) / 20) * 20;
-  const X = (a) => pad.l + ((a - arm.min) / (arm.max - arm.min)) * (W - pad.l - pad.r);
+  const yHigh = Math.max(10, Math.ceil(Math.max(...ys) / 10) * 10);
+  const X = (a) => pad.l + ((a - lo) / (hi - lo)) * (W - pad.l - pad.r);
   const Y = (v) => pad.t + (1 - (Math.min(yHigh, v) - yLow) / (yHigh - yLow)) * (H - pad.t - pad.b);
   const path = xs.map((a, i) => `${i ? "L" : "M"}${X(a).toFixed(1)},${Y(ys[i]).toFixed(1)}`).join("");
-  const now = expectedCost(arm, ship, situation, guess);
+  const now = expectedCost(arm, ship, situation, guess, pHigh);
   const yTicks = [yLow, (yLow + yHigh) / 2, yHigh];
-  const half = Math.round(arm.max / 50) * 25; // a round number near the middle
-  const xTicks = [arm.min, -half, 0, half, arm.max].filter((a) => a >= arm.min && a <= arm.max);
+  const step = hi - lo > 120 ? 50 : 25;
+  const xTicks = [];
+  for (let a = Math.ceil(lo / step) * step; a <= hi; a += step) xTicks.push(a);
   const svg = useRef(null);
   const dragging = useRef(false);
   const setFromEvent = (e) => {
     const r = svg.current.getBoundingClientRect();
     const x = ((e.clientX - r.left) / r.width) * W;
-    onShip(clampShip(arm, arm.min + ((x - pad.l) / (W - pad.l - pad.r)) * (arm.max - arm.min)));
+    onShip(clampShip(arm, lo + ((x - pad.l) / (W - pad.l - pad.r)) * (hi - lo)));
   };
   return (
     <svg
@@ -253,18 +292,18 @@ function CostChart({ arm, situation, guess, ship, onShip }) {
       {yTicks.map((v) => (
         <g key={v}>
           <line x1={pad.l} x2={W - pad.r} y1={Y(v)} y2={Y(v)} stroke="#dcd6c8" strokeDasharray={v === yLow ? "" : "3 3"} />
-          <text x={pad.l - 6} y={Y(v) + 4} textAnchor="end" fontSize="11" fill="#77705f">
+          <text x={pad.l - 6} y={Y(v) + 4} textAnchor="end" fontSize="11" fill="#5e5849">
             {v}
           </text>
         </g>
       ))}
       {xTicks.map((a) => (
-        <text key={a} x={X(a)} y={H - pad.b + 16} textAnchor="middle" fontSize="11" fill="#77705f">
+        <text key={a} x={X(a)} y={H - pad.b + 16} textAnchor="middle" fontSize="11" fill="#5e5849">
           {formatCrates(a)}
         </text>
       ))}
       <line x1={pad.l} x2={W - pad.r} y1={H - pad.b} y2={H - pad.b} stroke="#1d1c1a" />
-      <text x={(pad.l + W - pad.r) / 2} y={H - 2} textAnchor="middle" fontSize="11" fill="#77705f">
+      <text x={(pad.l + W - pad.r) / 2} y={H - 2} textAnchor="middle" fontSize="11" fill="#5e5849">
         Your shipment
       </text>
       <path d={path} fill="none" stroke="#1d1c1a" strokeWidth="2" />
@@ -277,14 +316,21 @@ function CostChart({ arm, situation, guess, ship, onShip }) {
   );
 }
 
+// Asked for the chance of a high market only where the delivered message can carry
+// market information and the market isn't announced (selective forwarding).
+export const asksBelief = (arm) => arm.forwarding === "selective" && !marketKnownAtShip(arm);
+
 export function Ship({ arm, round, onDone }) {
   const roles = useRoles();
   const started = useStartTime();
   const help = useHelp();
   const [ship, setShip] = useState(0);
-  const [guess, setGuess] = useState(0);
+  const [guess, setGuess] = useState(null); // empty until the player gives a guess
+  const [belief, setBelief] = useState(null); // percent, selective forwarding only
   const touched = useRef({ ship: false, guess: false, chart: 0 });
   const got = arm.situations[round.fromPartner];
+  const known = marketKnownAtShip(arm);
+  const askBelief = asksBelief(arm);
   const setS = (v) => {
     touched.current.ship = true;
     setShip(v);
@@ -293,23 +339,70 @@ export function Ship({ arm, round, onDone }) {
     touched.current.guess = true;
     setGuess(v);
   };
-  const now = expectedCost(arm, ship, round.situation, guess);
+  // The chance of a high market the preview uses: announced, the player's estimate, or the starting chance.
+  const pHigh = known ? (round.market === "high" ? 1 : 0) : askBelief && belief !== null ? belief / 100 : arm.p;
+  const estimatesDone = guess !== null && (!askBelief || belief !== null);
+  const now = estimatesDone ? expectedCost(arm, ship, round.situation, guess, pHigh) : null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {round.practice && (
         <Guide>
-          This is the description the mediator delivered from {roles.partner}. {roles.partner} has already decided its shipment. Try
-          shipments and a guess of {roles.partner}'s shipment: the chart shows your expected cost for each shipment. Lower is better.
+          This is {roles.partner}'s message, as the dispatcher delivered it. {roles.partner} has already decided its shipment. First guess
+          where {roles.partner} will ship (step 1). Then choose your own shipment (step 2): the chart shows your expected cost for each
+          shipment. Lower is better.
         </Guide>
       )}
       <H1>Choose your shipment</H1>
-      <YourSituation arm={arm} situation={round.situation} />
+      {known && <MarketNote arm={arm} round={round} known />}
 
-      <div className="grid gap-10 md:grid-cols-2">
+      <div className="grid gap-8 md:grid-cols-2">
+        <YourSituation arm={arm} situation={round.situation} market={known ? round.market : null} />
+        <div className="min-w-0 border-l-2 border-ink pl-3">
+          <Kicker>Message from the dispatcher</Kicker>
+          <div className="mt-1 text-[20px] font-semibold text-ink">{got.name}</div>
+          <div className="text-[14px] text-muted">
+            {roles.partner}'s message, as delivered. Its targets: Low {formatCrates(got.low)} · High {formatCrates(got.high)}.
+            {arm.forwarding === "selective" && " The dispatcher may have changed it, depending on this week's demand."}
+          </div>
+          <div className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1">
+            <LinkButton onClick={() => help.show("situations")}>Show all four local orders</LinkButton>
+            {arm.forwarding === "selective" && <LinkButton onClick={() => help.show("forwarding")}>Forwarding rule</LinkButton>}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-10 md:grid-cols-2 border-t border-line pt-6">
         <div className="min-w-0 space-y-6">
           <div className="space-y-3">
-            <h3 className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted">Your shipment</h3>
+            <StepTitle n={1} done={estimatesDone}>
+              Your estimate
+            </StepTitle>
+            <div className="flex flex-wrap items-center gap-4">
+              <span className="text-[16px] text-ink whitespace-nowrap">Where will {roles.partner} ship?</span>
+              <CrateInput value={guess} onChange={setG} min={arm.min} max={arm.max} label={`Your guess of ${roles.partner}'s shipment`} />
+              <span className="text-[16px] text-ink">crates</span>
+            </div>
+            {askBelief && (
+              <div className="flex flex-wrap items-center gap-4">
+                <span className="text-[16px] text-ink whitespace-nowrap">Chance demand is high this week</span>
+                <PercentInput value={belief} onChange={setBelief} label="Your estimate of the chance demand is high this week, in percent" />
+                <span className="text-[16px] text-ink">%</span>
+              </div>
+            )}
+            <div className="text-[14px] text-muted">
+              {known
+                ? `Demand: ${MARKET_NAMES[round.market].toLowerCase()} (announced).`
+                : askBelief
+                  ? `Before the messages, demand was high ${pct(arm.p)} of the time.`
+                  : `Demand chances: low ${pct(1 - arm.p)} · high ${pct(arm.p)}.`}{" "}
+              {CRATE_KEY}
+            </div>
+          </div>
+          <div className="space-y-3 border-t border-line pt-5">
+            <StepTitle n={2} dim={!estimatesDone}>
+              Your shipment
+            </StepTitle>
             <div className="flex flex-wrap items-center gap-4">
               <CrateInput value={ship} onChange={setS} min={arm.min} max={arm.max} label="Your shipment in crates" />
               <span className="text-[16px] text-ink">crates</span>
@@ -325,79 +418,49 @@ export function Ship({ arm, round, onDone }) {
               />
             </div>
           </div>
-          <div className="space-y-3 border-t border-line pt-5">
-            <h3 className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted">Your estimate</h3>
-            <div className="flex flex-wrap items-center gap-4">
-              <span className="text-[16px] text-ink whitespace-nowrap">{roles.partner}'s shipment</span>
-              <CrateInput value={guess} onChange={setG} min={arm.min} max={arm.max} label={`Your guess of ${roles.partner}'s shipment`} />
-              <span className="text-[16px] text-ink">crates</span>
-            </div>
-            <div className="text-[15px] text-muted">
-              Market chances: Low {pct(1 - arm.p)} | High {pct(arm.p)}
-            </div>
-          </div>
-          <div className="space-y-2 border-t border-line pt-5">
-            <div className="flex items-baseline justify-between">
-              <h3 className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted">Expected cost</h3>
-              <span className="font-mono text-[22px] font-semibold text-accent tabular-nums">{formatCost(now)}</span>
-            </div>
-            <CostChart
-              arm={arm}
-              situation={round.situation}
-              guess={guess}
-              ship={ship}
-              onShip={(v) => {
-                touched.current.chart += 1;
-                setS(v);
-              }}
-            />
-            <p className="text-[13px] italic text-muted">
-              The preview uses the market chances and your estimate of {roles.partner}'s shipment.
-            </p>
-          </div>
         </div>
 
-        <div className="min-w-0 space-y-5">
-          <div className="space-y-2">
-            <h3 className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted">Message from {roles.partner}</h3>
-            <div className="border-l-2 border-ink pl-3">
-              <div className="text-[20px] font-semibold text-ink">{got.name}</div>
-              <Targets arm={arm} situation={round.fromPartner} className="text-[14px] text-muted" />
-              <div className="mt-1">
-                <LinkButton onClick={() => help.show("forwarding")}>Forwarding rule</LinkButton>
-              </div>
+        <div className="min-w-0 space-y-2">
+          <div className="flex items-baseline justify-between">
+            <Section>Expected cost</Section>
+            {now !== null && <span className="font-mono text-[22px] font-semibold text-accent tabular-nums">{formatCost(now)}</span>}
+          </div>
+          {now !== null ? (
+            <>
+              <CostChart
+                arm={arm}
+                situation={round.situation}
+                guess={guess}
+                ship={ship}
+                pHigh={pHigh}
+                onShip={(v) => {
+                  touched.current.chart += 1;
+                  setS(v);
+                }}
+              />
+              <p className="text-[13px] text-muted">
+                Expected cost of each shipment, using{" "}
+                {known ? "the announced demand" : askBelief ? "your estimate of demand" : "the demand chances"} and your guess of{" "}
+                {roles.partner}'s shipment. Click the chart to pick a shipment.
+              </p>
+            </>
+          ) : (
+            <div className="grid h-48 place-items-center rounded-lg border border-dashed border-line px-6 text-center text-[15px] text-muted">
+              Fill in step 1 to see the expected cost of each shipment.
             </div>
-            <P>
-              {roles.partner} can choose any description.
-              {arm.forwarding === "selective" && " The mediator may have changed it, depending on the market."}
-            </P>
-          </div>
-          <div className="space-y-2 border-t border-line pt-4">
-            <h3 className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted">Possible situations</h3>
-            <ul className="divide-y divide-line">
-              {arm.displayOrder.map((id) => {
-                const s = arm.situations[id];
-                return (
-                  <li key={id} className={`flex items-center gap-4 px-3 py-2.5 ${id === round.fromPartner ? "rounded-lg bg-surface" : ""}`}>
-                    <div className="flex-1">
-                      <div className="text-[15px] font-medium text-ink">{s.name}</div>
-                      <Targets arm={arm} situation={id} className="text-[14px] text-muted" />
-                    </div>
-                    <span className="text-[13px] text-muted whitespace-nowrap">{pct(s.prob)} chance</span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+          )}
         </div>
       </div>
 
       <Footer>
         <Button
+          disabled={!estimatesDone}
           onClick={() =>
             onDone({
               ship,
               guess,
+              beliefHigh: askBelief ? belief / 100 : null,
+              pHighUsed: pHigh,
               expectedCostAtShip: now,
               shipTouched: touched.current.ship,
               guessTouched: touched.current.guess,
@@ -407,7 +470,7 @@ export function Ship({ arm, round, onDone }) {
             })
           }
         >
-          Confirm {formatCrates(ship)} crates
+          {estimatesDone ? `Confirm ${formatCrates(ship)} crates` : "Fill in step 1 first"}
         </Button>
         <LinkButton onClick={() => help.show("cost")}>How cost works</LinkButton>
       </Footer>
@@ -416,9 +479,26 @@ export function Ship({ arm, round, onDone }) {
   );
 }
 
+// A numbered step heading on the Read & ship page.
+function StepTitle({ n, children, done = false, dim = false }) {
+  return (
+    <div className={`flex items-center gap-2.5 ${dim ? "opacity-60" : ""}`}>
+      <span
+        className={`grid h-6 w-6 place-items-center rounded-full text-[13px] font-semibold ${
+          done ? "bg-ink text-surface" : "border-2 border-ink text-ink"
+        }`}
+      >
+        {done ? "✓" : n}
+      </span>
+      <span className="text-[16px] font-semibold text-ink">{children}</span>
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- 3. Results
 
-// A number line with your target, your shipment and the partner's.
+// A number line with your target, your shipment and the partner's. Marks at the same
+// value share one label; labels close together go on different rows so they never overlap.
 function ResultLine({ target, ship, partner }) {
   const roles = useRoles();
   const vals = [target, ship, partner];
@@ -427,25 +507,51 @@ function ResultLine({ target, ship, partner }) {
   const span = Math.max(20, hi - lo);
   lo -= span * 0.15;
   hi += span * 0.15;
-  const x = (v) => `${((v - lo) / (hi - lo)) * 100}%`;
-  const Mark = ({ v, above, label, cls, labelCls = "text-ink" }) => (
-    <div className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center" style={{ left: x(v) }}>
-      {above && <span className={`absolute bottom-6 whitespace-nowrap text-[13px] ${labelCls}`}>{label}</span>}
-      <span className={`h-4 w-4 rounded-full border-2 ${cls}`} />
-      {!above && <span className={`absolute top-6 whitespace-nowrap text-[13px] ${labelCls}`}>{label}</span>}
-    </div>
-  );
+  const pos = (v) => ((v - lo) / (hi - lo)) * 100;
+
+  const marks = [
+    { v: target, label: `Your target ${formatCrates(target)}`, cls: "border-ink bg-paper", text: "text-ink" },
+    { v: partner, label: `${roles.partner} ${formatCrates(partner, 1)}`, cls: "border-ink bg-ink", text: "text-ink" },
+    { v: ship, label: `You ${formatCrates(ship)}`, cls: "border-accent bg-accent", text: "text-accent font-semibold" },
+  ];
+  // Merge marks at (nearly) the same spot.
+  const groups = [];
+  for (const m of [...marks].sort((a, b) => a.v - b.v)) {
+    const g = groups.find((g) => Math.abs(pos(g.v) - pos(m.v)) < 1.5);
+    if (g) g.items.push(m);
+    else groups.push({ v: m.v, items: [m] });
+  }
+  // Rows: below, above, then further below/above. A label goes on the first row whose last
+  // label is far enough away.
+  const ROWS = ["top-6", "bottom-6", "top-12", "bottom-12"];
+  const lastInRow = ROWS.map(() => -Infinity);
+  for (const g of groups) {
+    const prefer = g.items.some((m) => m.v === ship) ? [0, 2, 1, 3] : [1, 3, 0, 2];
+    const r = prefer.find((k) => pos(g.v) - lastInRow[k] > 24) ?? prefer[0];
+    lastInRow[r] = pos(g.v);
+    g.row = ROWS[r];
+  }
   return (
-    <div className="relative mx-10 my-12 h-px bg-ink" aria-hidden="true">
-      <Mark v={target} above label={`Your target ${formatCrates(target)}`} cls="border-ink bg-paper" />
-      <Mark v={partner} above={Math.abs(partner - target) > (hi - lo) * 0.25} label={`${roles.partner} ${formatCrates(partner, 1)}`} cls="border-ink bg-ink" />
-      <Mark v={ship} label={`You ${formatCrates(ship)}`} cls="border-accent bg-accent" labelCls="text-accent" />
+    <div className="relative mx-10 my-16 h-px bg-ink" aria-hidden="true">
+      {groups.map((g) => (
+        <div key={g.v} className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center" style={{ left: `${pos(g.v)}%` }}>
+          <span className={`absolute ${g.row} whitespace-nowrap text-[14px]`}>
+            {g.items.map((m, k) => (
+              <span key={k} className={m.text}>
+                {k > 0 && <span className="text-muted"> = </span>}
+                {m.label}
+              </span>
+            ))}
+          </span>
+          <span className={`h-4 w-4 rounded-full border-2 ${g.items.find((m) => m.v === ship)?.cls ?? g.items[0].cls}`} />
+        </div>
+      ))}
     </div>
   );
 }
 
 export function Results({ arm, round, last, onNext }) {
-  const roles = useRoles();
+  const { roles, session } = useGame();
   const help = useHelp();
   const costT = targetCost(arm, round.ship, round.target);
   const costS = partnerCost(arm, round.ship, round.partnerShip);
@@ -456,23 +562,31 @@ export function Results({ arm, round, last, onNext }) {
     <div className="space-y-10">
       {round.practice && (
         <Guide>
-          Now the market is known. Your cost comes from how far you shipped from your real target and from {roles.partner}'s
-          shipment. Lower is better.
+          Here's how the week went. Your cost comes from how far you shipped from your real target (for the actual demand)
+          and from {roles.partner}'s shipment. A lower cost means a higher bonus.
         </Guide>
       )}
       <div>
         <Kicker>{round.practice ? "Practice round · not paid" : `Round ${round.n}`}</Kicker>
         <h2 className="mt-1 text-[28px] font-semibold tracking-tight text-ink">
-          Your cost: <span className="font-mono text-accent tabular-nums">{formatCost(round.cost)}</span>
-          <span className="text-faint font-normal"> (lower is better)</span>
+          Bonus if this round is selected:{" "}
+          <span className="font-mono text-accent tabular-nums">{formatDollars(bonusDollars(session.pay, round.cost))}</span>
         </h2>
-        <P className="mt-1">
-          The market was <span className="text-ink">{MARKET_NAMES[round.market].toLowerCase()}</span>.
-        </P>
+        <div className="mt-1 text-[17px] text-ink">
+          Your cost: <span className="font-mono font-semibold tabular-nums">{formatCost(round.cost)}</span>
+          <span className="text-muted">
+            {" "}
+            · bonus = {formatDollars(session.pay.max)} − {Math.round(session.pay.perCost * 100)}¢ × cost, never below $0
+          </span>
+          {round.practice && <span className="text-muted"> · practice rounds are not paid</span>}
+        </div>
+        <div className="mt-2 text-[16px] text-ink">
+          Demand this week was <b>{MARKET_NAMES[round.market].toLowerCase()}</b>.
+        </div>
       </div>
 
       <div className="grid max-w-2xl grid-cols-3 gap-4">
-        <Stat label="Your target" value={formatCrates(round.target)} note={`${n(round.situation)}, ${round.market} market`} />
+        <Stat label="Your target" value={formatCrates(round.target)} note={`${n(round.situation)}, ${round.market} demand`} />
         <Stat label="You shipped" value={formatCrates(round.ship)} note={`${dist(round.ship, round.target)} from your target`} tone="text-accent" />
         <Stat label={`${roles.partner} shipped`} value={formatCrates(round.partnerShip, 1)} note={`${dist(round.ship, round.partnerShip)} from you`} />
       </div>
@@ -493,7 +607,7 @@ export function Results({ arm, round, last, onNext }) {
             </div>
           </dl>
           <p className="text-[13px] text-muted">
-            Your target: {n(round.situation)} in a {round.market} market = {formatCrates(round.target)}.
+            Your target: {n(round.situation)} in a {round.market}-demand week = {formatCrates(round.target)}.
           </p>
         </div>
         <div className="space-y-3">
@@ -520,8 +634,8 @@ export function Results({ arm, round, last, onNext }) {
           </div>
           <P>
             {changedToPartner || changedFromPartner
-              ? "The mediator changed a message this round, following the forwarding rule."
-              : "The mediator passed both messages unchanged."}
+              ? "The dispatcher changed a message this week, following its rule."
+              : "The dispatcher passed both messages on unchanged."}
           </P>
         </div>
       </div>

@@ -160,7 +160,7 @@
       "SecondaryAttribute": "Crate Factory game",
       "TertiaryAttribute": null,
       "Payload": {
-        "QuestionText": "<iframe src=\"https://graceful-selkie-b95da6.netlify.app/?arm=${e://Field/arm}&amp;pid=${e://Field/ResponseID}\" style=\"width:100%;height:85vh;border:0;\" title=\"Crate Factory\"></iframe>",
+        "QuestionText": "<iframe src=\"https://crate-factory.vercel.app/?configs=${e://Field/configs}&amp;pid=${e://Field/ResponseID}\" style=\"width:100%;height:85vh;border:0;\" title=\"Crate Factory\"></iframe>",
         "DataExportTag": "game",
         "QuestionType": "DB",
         "Selector": "TB",

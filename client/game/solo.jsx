@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import {
   drawMarket,
   drawSituation,
+  equivalentToTruth,
   playProgrammedPartner,
   cost,
   points,
@@ -15,25 +16,34 @@ import { Page, RoundHeader, scrollToTop } from "./parts";
 import { Results, Send, Ship } from "./screens";
 
 // Market and both situations are drawn fresh and independently every round.
-export function makeSoloRound(arm, n, practice) {
+// extra: fields to carry into the round's data (Study 1: block, config).
+export function makeSoloRound(arm, n, practice, extra = {}) {
   const situation = drawSituation(arm);
   const partnerSituation = drawSituation(arm);
+  const market = drawMarket(arm);
   return {
+    ...extra,
     n,
     practice,
-    market: drawMarket(arm),
+    config: arm.id,
+    timing: arm.timing,
+    forwarding: arm.forwarding,
+    market,
     situation,
     partnerSituation,
     suggestion: suggestion(arm, situation),
-    // The programmed partner's message is fixed before the player reports (spec Sec 4).
-    partnerSent: programmedMessage(arm, partnerSituation),
+    // The programmed partner's message is fixed before the player reports (spec Sec 4);
+    // under Early timing it depends on the announced market.
+    partnerSent: programmedMessage(arm, partnerSituation, market),
   };
 }
 
 // Plays one round: Send, Read & ship, Results. onDone(round) with every field filled in.
-export function SoloRound({ arm, round: start, last = false, onDone }) {
+// initialStep and onProgress(round, step) let a caller save a round in progress and resume
+// it: once a message is sent or a shipment confirmed, a refresh can't take it back.
+export function SoloRound({ arm, round: start, last = false, onDone, initialStep = "send", onProgress = () => {} }) {
   const [round, setRound] = useState(start);
-  const [step, setStep] = useState("send");
+  const [step, setStep] = useState(initialStep);
   useEffect(scrollToTop, [step]);
 
   const onSend = (choice) => {
@@ -42,13 +52,18 @@ export function SoloRound({ arm, round: start, last = false, onDone }) {
       partnerSituation: round.partnerSituation,
       sent: choice.sent,
     });
-    setRound({ ...round, ...choice, ...partner });
+    const equivalent = equivalentToTruth(arm, round.situation, choice.sent, round.market);
+    const next = { ...round, ...choice, ...partner, equivalentToTruth: equivalent };
+    setRound(next);
     setStep("ship");
+    onProgress(next, "ship");
   };
   const onShip = (choice) => {
     const d = target(arm, round.situation, round.market);
-    setRound({ ...round, ...choice, target: d, cost: cost(arm, choice.ship, d, round.partnerShip), points: points(arm, choice.ship, d, round.partnerShip) });
+    const next = { ...round, ...choice, target: d, cost: cost(arm, choice.ship, d, round.partnerShip), points: points(arm, choice.ship, d, round.partnerShip) };
+    setRound(next);
     setStep("results");
+    onProgress(next, "results");
   };
 
   return (

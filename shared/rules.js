@@ -50,9 +50,31 @@ export function buildArm(tables, armId) {
     return { id, name: t.name, prob: t.probability, low: t.target_low, high: t.target_high, order: t.display_order };
   });
 
-  const messageRule = [0, 1, 2, 3].map(
-    (s) => need(tables.messageRules.find((r) => r.arm_id === armId && r.situation_id === s), `message rule ${s}`).message_id,
-  );
+  // A lookup row with an empty market applies in both markets; otherwise it's for that market only
+  // (South's report under Early timing, South's shipment once the market is announced).
+  const inMarket = (r, m) => r.market === undefined || r.market === "" || r.market === m;
+  const report = {};
+  const programmed = {};
+  for (const m of MARKETS) {
+    report[m] = [0, 1, 2, 3].map(
+      (s) =>
+        need(
+          tables.messageRules.find((r) => r.arm_id === armId && r.situation_id === s && inMarket(r, m)),
+          `message rule ${s}/${m}`,
+        ).message_id,
+    );
+    programmed[m] = [0, 1, 2, 3].map((s) =>
+      [0, 1, 2, 3].map(
+        (rcv) =>
+          need(
+            tables.opponentShipments.find(
+              (r) => r.arm_id === armId && r.situation_id === s && r.received_message_id === rcv && inMarket(r, m),
+            ),
+            `programmed shipment ${s}/${rcv}/${m}`,
+          ).shipment,
+      ),
+    );
+  }
 
   const forward = {};
   for (const m of MARKETS)
@@ -64,21 +86,15 @@ export function buildArm(tables, armId) {
         ).delivered_message_id,
     );
 
-  const programmed = [0, 1, 2, 3].map((s) =>
-    [0, 1, 2, 3].map(
-      (rcv) =>
-        need(
-          tables.opponentShipments.find((r) => r.arm_id === armId && r.situation_id === s && r.received_message_id === rcv),
-          `programmed shipment ${s}/${rcv}`,
-        ).shipment,
-    ),
-  );
-
   return {
     id: armId,
     block: row.block_id,
     forwarding: row.forwarding, // "unchanged" | "selective"
     recommend: row.recommendation_on === 1,
+    // When the market is announced: "early" (before reporting), "delayed" (after the
+    // messages, before shipping) or "basic" (on the results page only).
+    timing: row.timing || "basic",
+    allocation: typeof row.allocation === "number" ? row.allocation : null, // share of its block (Study 1)
     zL: row.z_L,
     zH: row.z_H,
     p: row.p,
@@ -91,9 +107,10 @@ export function buildArm(tables, armId) {
     max: row.action_max,
     situations, // indexed by situation/message id
     displayOrder: [...situations].sort((a, b) => a.order - b.order).map((s) => s.id),
-    messageRule, // situation id -> message id (the AI suggestion, and the programmed partner's report)
+    report, // market -> situation id -> message id (the programmed partner's report; the same in both markets unless timing is early)
+    messageRule: report.low, // situation id -> message id when it doesn't depend on the market (the AI suggestion)
     forward, // market -> sent id -> delivered id
-    programmed, // programmed partner: its situation -> message it received -> its shipment
+    programmed, // market -> programmed partner's situation -> message it received -> its shipment
   };
 }
 
@@ -122,6 +139,10 @@ export function drawSituation(arm, rand = Math.random) {
 export const forwardMessage = (arm, market, sent) => (arm.forwarding === "unchanged" ? sent : arm.forward[market][sent]);
 export const suggestion = (arm, situation) => (arm.recommend ? arm.messageRule[situation] : null);
 
+// What the player knows about the market at each decision.
+export const marketKnownAtSend = (arm) => arm.timing === "early";
+export const marketKnownAtShip = (arm) => arm.timing === "early" || arm.timing === "delayed";
+
 // Both reports go through the same forwarding rule (spec Sec 3).
 export const forwardBoth = (arm, market, sent, partnerSent) => ({
   toPartner: forwardMessage(arm, market, sent),
@@ -132,14 +153,29 @@ export const forwardBoth = (arm, market, sent, partnerSent) => ({
 // Spec Sec 4: it reports by the arm's message rule, before reading anything,
 // then ships by lookup on the message delivered to it.
 
-export const programmedMessage = (arm, situation) => arm.messageRule[situation];
-export const programmedShipment = (arm, situation, received) => arm.programmed[situation][received];
+// `market` matters only where the partner knows it (Early reports; Early/Delayed shipments);
+// the tables hold the same values for both markets otherwise.
+export const programmedMessage = (arm, situation, market = "low") => arm.report[market][situation];
+export const programmedShipment = (arm, situation, received, market = "low") => arm.programmed[market][situation][received];
 
 // Everything that follows from the player's report when the partner is programmed.
 export function playProgrammedPartner(arm, { market, partnerSituation, sent }) {
-  const partnerSent = programmedMessage(arm, partnerSituation);
+  const partnerSent = programmedMessage(arm, partnerSituation, market);
   const { toPartner, fromPartner } = forwardBoth(arm, market, sent, partnerSent);
-  return { partnerSent, toPartner, fromPartner, partnerShip: programmedShipment(arm, partnerSituation, toPartner) };
+  return { partnerSent, toPartner, fromPartner, partnerShip: programmedShipment(arm, partnerSituation, toPartner, market) };
+}
+
+// True when sending `sent` instead of the truth would leave the programmed partner's
+// shipment unchanged in every case the player can't rule out when reporting: every
+// partner situation, and both markets unless the market is already announced.
+// (Design doc Sec 3: differently named reports can be equivalent.)
+export function equivalentToTruth(arm, situation, sent, market) {
+  const markets = marketKnownAtSend(arm) ? [market] : MARKETS;
+  return markets.every((m) =>
+    [0, 1, 2, 3].every(
+      (s) => programmedShipment(arm, s, forwardMessage(arm, m, sent), m) === programmedShipment(arm, s, forwardMessage(arm, m, situation), m),
+    ),
+  );
 }
 
 // ---------------------------------------------------------------- points
@@ -151,11 +187,12 @@ export const partnerLoss = (arm, a, aPartner) => arm.c * arm.gamma * (a - aPartn
 // Spec Sec 2: actual points.
 export const points = (arm, a, d, aPartner) => arm.base - targetLoss(arm, a, d) - partnerLoss(arm, a, aPartner);
 
-// Spec Sec 2: calculator points, averaged over the market at the configured p.
-export function expectedPoints(arm, a, situation, guess) {
+// Spec Sec 2: calculator points, averaged over the market at chance pHigh of a high
+// market (the configured p unless the market is announced or the player gave an estimate).
+export function expectedPoints(arm, a, situation, guess, pHigh = arm.p) {
   const dL = target(arm, situation, "low");
   const dH = target(arm, situation, "high");
-  const miss = (1 - arm.p) * (a - dL) ** 2 + arm.p * (a - dH) ** 2;
+  const miss = (1 - pHigh) * (a - dL) ** 2 + pHigh * (a - dH) ** 2;
   return arm.base - arm.c * ((1 - arm.gamma) * miss + arm.gamma * (a - guess) ** 2);
 }
 
@@ -168,14 +205,15 @@ export const COST_SCALE = 100;
 export const targetCost = (arm, a, d) => ((1 - arm.gamma) * (a - d) ** 2) / COST_SCALE;
 export const partnerCost = (arm, a, aPartner) => (arm.gamma * (a - aPartner) ** 2) / COST_SCALE;
 export const cost = (arm, a, d, aPartner) => targetCost(arm, a, d) + partnerCost(arm, a, aPartner);
-export const expectedCost = (arm, a, situation, guess) => (arm.base - expectedPoints(arm, a, situation, guess)) / (arm.c * COST_SCALE);
+export const expectedCost = (arm, a, situation, guess, pHigh = arm.p) =>
+  (arm.base - expectedPoints(arm, a, situation, guess, pHigh)) / (arm.c * COST_SCALE);
 
 // Bonus for the paid round picked: pay.max dollars minus pay.perCost per unit of cost, never below 0.
 export const bonusDollars = (pay, c) => Math.max(0, pay.max - pay.perCost * c);
 
 // The shipment that maximizes expected points (minimizes expected cost) for a given guess.
-export function bestExpected(arm, situation, guess) {
-  const dMean = (1 - arm.p) * target(arm, situation, "low") + arm.p * target(arm, situation, "high");
+export function bestExpected(arm, situation, guess, pHigh = arm.p) {
+  const dMean = (1 - pHigh) * target(arm, situation, "low") + pHigh * target(arm, situation, "high");
   return (1 - arm.gamma) * dMean + arm.gamma * guess;
 }
 

@@ -5,6 +5,62 @@ import { RoleIcon } from "../src/components/Icons";
 import { useGame, useRoles } from "./context";
 import { MARKETS, formatCoef, formatCost, formatCrates, partnerCost, pct, situationName, targetCost } from "../../shared/rules.js";
 
+// ---------------------------------------------------------------- timing and wording
+
+// When this arm announces the market, as one sentence for the rule screen and reminders.
+export function timingText(arm, roles) {
+  if (arm.timing === "early") return "In this part, you will learn this week's actual demand before you send your message.";
+  if (arm.timing === "delayed")
+    return `In this part, you will learn this week's actual demand after both plants send their messages, but before you choose your shipment.`;
+  return "In this part, you will learn this week's actual demand only on the results page, after you choose your shipment.";
+}
+
+// A target or shipment, written the same way everywhere: "+45 crates", "−25 crates".
+// + means more than normal, − fewer (CRATE_KEY says so wherever numbers are entered).
+export function describeTarget(v) {
+  return v === 0 ? "0 crates (normal)" : `${formatCrates(v)} crates`;
+}
+export const CRATE_KEY = "+ means more crates than normal, − means fewer.";
+
+// Your local orders as a card: the name, then one box per kind of week with its target.
+// market: the announced demand, if known (its box is tagged "this week", the other fades).
+export function SituationCard({ arm, situation, market = null }) {
+  const s = arm.situations[situation];
+  const box = (m) => {
+    const on = market === m;
+    const off = market && !on;
+    const v = m === "low" ? s.low : s.high;
+    return (
+      <div
+        key={m}
+        className={`min-w-0 rounded-lg border px-3 py-2 ${on ? "border-accent bg-surface" : "border-line"} ${off ? "opacity-45" : ""}`}
+      >
+        <div className="flex flex-wrap items-center gap-x-2 text-[13px] text-muted">
+          <span>
+            {DEMAND[m]} week{market ? "" : ` (${pct(m === "high" ? arm.p : 1 - arm.p)})`}
+          </span>
+          {on && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-surface">this week</span>}
+        </div>
+        <div className="font-mono text-[20px] font-semibold tabular-nums text-ink">{formatCrates(v)}</div>
+        <div className="text-[13px] text-muted">{v === 0 ? "normal amount" : `${Math.abs(v)} ${v > 0 ? "more" : "fewer"} crates`}</div>
+      </div>
+    );
+  };
+  return (
+    <div className="min-w-0">
+      <div className="text-[18px] font-semibold text-ink">{s.name}</div>
+      <div className="mt-1.5 grid max-w-md grid-cols-2 gap-2">
+        {box("low")}
+        {box("high")}
+      </div>
+    </div>
+  );
+}
+
+// The story's words for the market (see the README: demand at the shared warehouse).
+export const DEMAND = { low: "Low-demand", high: "High-demand" };
+export const demandWord = (m) => (m === "high" ? "high" : "low");
+
 // ---------------------------------------------------------------- layout
 
 // Scrolls the app's scrolling container (marked data-scroller) back to the top.
@@ -27,12 +83,12 @@ export function H2({ children, className = "" }) {
 // A small label above a block (mono, uppercase).
 export function Section({ children, className = "" }) {
   return (
-    <h3 className={`font-mono text-[11px] font-normal uppercase tracking-[0.12em] text-muted ${className}`}>{children}</h3>
+    <h3 className={`font-mono text-[12.5px] font-medium uppercase tracking-[0.08em] text-muted ${className}`}>{children}</h3>
   );
 }
 
 export function Kicker({ children }) {
-  return <div className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted">{children}</div>;
+  return <div className="font-mono text-[12.5px] font-medium uppercase tracking-[0.08em] text-muted">{children}</div>;
 }
 
 export function P({ children, className = "", strong = false }) {
@@ -107,7 +163,11 @@ const STEPS = { send: "Send", ship: "Read & ship", results: "Results" };
 
 export function RoundHeader({ round, step }) {
   const { session, roles } = useGame();
-  const where = round.practice ? `Practice ${round.n} of ${session.practice}` : `Round ${round.n} of ${session.paid}`;
+  const where = round.practice
+    ? `Practice ${round.n} of ${session.practice}`
+    : session.blocks > 1
+      ? `Part ${round.block} of ${session.blocks} · Round ${round.n} of ${session.paid}`
+      : `Round ${round.n} of ${session.paid}`;
   const keys = Object.keys(STEPS);
   const at = keys.indexOf(step);
   return (
@@ -145,11 +205,11 @@ export function Targets({ arm, situation, className = "" }) {
   return (
     <span className={className}>
       <span className="whitespace-nowrap">
-        Low {formatCrates(s.low)} ({pct(1 - arm.p)})
+        Low demand {formatCrates(s.low)} ({pct(1 - arm.p)})
       </span>
       <span className="text-line mx-2">|</span>
       <span className="whitespace-nowrap">
-        High {formatCrates(s.high)} ({pct(arm.p)})
+        High demand {formatCrates(s.high)} ({pct(arm.p)})
       </span>
     </span>
   );
@@ -163,12 +223,12 @@ export function SituationTable({ arm, highlight = null }) {
       <table className="w-full text-[15px]">
         <thead>
           <tr className="text-left text-[13px] text-muted">
-            <th className="px-3 sm:px-4 py-2 font-medium">Situation</th>
+            <th className="px-3 sm:px-4 py-2 font-medium">Local orders</th>
             <th className="px-3 sm:px-4 py-2 font-medium">
-              <span className="hidden sm:inline">Target </span>if low ({pct(1 - arm.p)})
+              <span className="hidden sm:inline">Target, </span>low demand ({pct(1 - arm.p)})
             </th>
             <th className="px-3 sm:px-4 py-2 font-medium">
-              <span className="hidden sm:inline">Target </span>if high ({pct(arm.p)})
+              <span className="hidden sm:inline">Target, </span>high demand ({pct(arm.p)})
             </th>
             <th className="px-3 sm:px-4 py-2 font-medium text-right">
               <span className="hidden sm:inline">Probability</span>
@@ -228,8 +288,21 @@ export function Modal({ title, onClose, children, closeLabel = "Back to the game
   );
 }
 
+// All four situations, their chances and targets ("Show all situations").
+export function SituationsModal({ arm, onClose }) {
+  return (
+    <Modal title="All four kinds of local orders" onClose={onClose}>
+      <P strong>
+        Each week, each plant's local orders are one of these four, drawn separately for each plant, with these chances. The
+        numbers are that plant's target in a low- and a high-demand week.
+      </P>
+      <SituationTable arm={arm} />
+    </Modal>
+  );
+}
+
 export const forwardingLabel = (arm) =>
-  arm.forwarding === "unchanged" ? "Mediator passes messages unchanged" : "Mediator may change messages";
+  arm.forwarding === "unchanged" ? "Dispatcher passes messages on unchanged" : "Dispatcher may change messages";
 
 // The forwarding rule: what is delivered for each message sent, in each market.
 export function ForwardingTable({ arm }) {
@@ -241,7 +314,7 @@ export function ForwardingTable({ arm }) {
             <th className="px-3 py-2 text-left font-semibold">Message sent</th>
             {MARKETS.map((m) => (
               <th key={m} className="px-3 py-2 font-medium">
-                Delivered if market is {m} ({pct(m === "high" ? arm.p : 1 - arm.p)})
+                Delivered if demand is {m} ({pct(m === "high" ? arm.p : 1 - arm.p)})
               </th>
             ))}
           </tr>
@@ -270,18 +343,18 @@ export function ForwardingModal({ arm, onClose, closeLabel }) {
   const roles = useRoles();
   const unchanged = arm.forwarding === "unchanged";
   return (
-    <Modal title="What the mediator passes between plants" onClose={onClose} closeLabel={closeLabel}>
-      <Section>{unchanged ? "Messages passed unchanged" : "Messages can change with the market"}</Section>
+    <Modal title="What the dispatcher passes between plants" onClose={onClose} closeLabel={closeLabel}>
+      <Section>{unchanged ? "Messages passed on unchanged" : "Messages can change with demand"}</Section>
       <P strong>
         {unchanged
-          ? `The mediator passes the description you send to ${roles.partner} without changing it.`
-          : `The mediator may change the description it passes on. The rule depends on the market, as shown below. Changed descriptions are marked in orange.`}
+          ? `The head-office dispatcher passes the message you send to ${roles.partner} without changing it.`
+          : `The head-office dispatcher may change the message it passes on. The rule depends on this week's demand, as shown below. Changed messages are marked in orange.`}
       </P>
       <ForwardingTable arm={arm} />
       <ul className="space-y-1 text-[14px] text-muted list-disc pl-5">
         <li>The same rule applies to both plants: your message to {roles.partner}, and {roles.partner}'s message to you.</li>
-        <li>The mediator knows the market, but does not see either plant's targets.</li>
-        {!unchanged && <li>This table shows both markets. You don't see which one happened until the results.</li>}
+        <li>The dispatcher knows this week's demand, but does not see either plant's targets.</li>
+        {!unchanged && <li>This table shows both kinds of week. You don't see which one it is until the results.</li>}
         <li>Your targets stay the same, whatever message you send.</li>
       </ul>
     </Modal>
@@ -300,11 +373,11 @@ export function CostModal({ arm, onClose }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <Box>
           <div className="font-semibold">1. Distance from your target</div>
-          You are given two targets. The market decides which one counts.
+          You have two targets. This week's demand decides which one counts.
         </Box>
         <Box>
           <div className="font-semibold">2. Distance from {roles.partner}</div>
-          The two actual shipments decide this gap.
+          The plants share trucks: the further apart the two shipments, the more trucks run half-empty or need extra trips.
         </Box>
       </div>
       <CostFormula arm={arm} />
@@ -319,8 +392,8 @@ export function CostModal({ arm, onClose }) {
         </div>
       </Box>
       <ul className="space-y-1 text-[14px] text-muted list-disc pl-5">
-        <li>The preview before you ship uses the market chances and your estimate of {roles.partner}'s shipment.</li>
-        <li>The final cost uses the actual market and the actual shipments.</li>
+        <li>The preview before you ship uses the demand chances (or the announced demand) and your guess of {roles.partner}'s shipment.</li>
+        <li>The final cost uses the actual demand and the actual shipments.</li>
         <li>The message you send does not change your targets.</li>
       </ul>
     </Modal>

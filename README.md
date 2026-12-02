@@ -4,7 +4,7 @@ Two plants, North and South, each choose how many more or fewer crates to ship t
 
 **Cost, not points.** Players see `cost = [(1−γ)(A − D)² + γ(A − A_partner)²] / 100` (`COST_SCALE` in `shared/rules.js`). That is the spec's loss, scaled so a 10-crate gap costs about 1. The spec's points are `B − c·100·cost`, so both rank choices the same way; the data records both. **Bonus:** one paid round is picked at random and pays `$2 − 2¢ × cost`, never below $0 (`pay` in `PAIR_SESSION` and in Study 1's `SESSION`). These rates are placeholders.
 
-**Arms in use.** `shared/arms/active.js` lists the parameter blocks in use, currently **B019 and B185 (8 arms)** for the pilot. B111 and B284 are planned next. To change it, edit the list and run `node scripts/build-arms.mjs`.
+**Arms in use.** Study 1 (1-player) uses parameter blocks **P1, P2, P3** and their 7 configurations (`STUDY1_BLOCKS` in `shared/arms/active.js`; see *Study 1* below). The 2-player game still uses `ACTIVE_BLOCKS`, currently **B019 and B185 (8 arms)**. To change those, edit the list and run `node scripts/build-arms.mjs`.
 
 There are two versions, built from the same code:
 
@@ -56,27 +56,64 @@ empirica                                       # from the repo root
 
 One participant runs the North plant. The South plant is a program, and participants are told so. It's a static page with no server, sharing the rules and screens above.
 
-**Arms.** Each participant plays one row of `arms.csv`, chosen with `?arm=<arm_id>` (e.g. `B019_selective_R1`). If the parameter is missing or unknown, an arm is picked at random from the active blocks. The CSVs hold 96 arms: 24 parameter blocks × forwarding (`unchanged` / `selective`) × AI suggestion (`R0` / `R1`). Only the 8 arms in B019 and B185 are in use.
+**Design (Nov 2026 update, Zhiwei's `study_design_update.pdf`).** Each participant plays three parts, one per parameter block **P1, P2, P3**, in random order, 8 paid rounds each (24 in all). Each part gets one configuration of its block, drawn with the `allocation` column of `arms.csv`, and keeps it for all 8 rounds:
+
+| Block | Config | Market announced | Forwarding | AI suggestion | Allocation |
+|---|---|---|---|---|---|
+| P1 (z 55/85, p 30%, q 0.5) | P1_E0 | early | unchanged | off | 50% |
+| | P1_D0 | delayed | unchanged | off | 35% |
+| | P1_D1 | delayed | unchanged | on | 15% |
+| P2 (z 5/75, p 35%, q 0.2) | P2_B0 | basic | unchanged | off | 50% |
+| | P2_D0 | delayed | unchanged | off | 50% |
+| P3 (z 25/75, p 20%, q 0.8) | P3_B0 | basic | unchanged | off | 50% |
+| | P3_S0 | basic | selective | off | 50% |
+
+All three use b = 50 and γ = 0.4. **Early:** the market is shown on the Send page. **Delayed:** it's shown after the messages, on the Read & ship page. **Basic:** only on the Results page. South reports and ships by lookup from `shared/arms/source/south_behavior.xlsx`; where South knows the market (Early reports; Early and Delayed shipments), the lookup rows carry a `market`. To change any of this, edit the workbook or the `CONFIGS` table in `scripts/import_south_workbook.py`, then run `python3 scripts/import_south_workbook.py && node scripts/build-arms.mjs`. The old B blocks are still in the CSVs for the 2-player game.
+
+**Choosing configurations.** `?configs=P2_D0,P3_B0,P1_D1` fixes the order and configurations (one per block; a single id previews one part). Without it, the page shuffles the blocks and draws each configuration at random with the allocation weights. That gives the allocation on average, not exact counts (e.g. exactly 500/350/150); if exact counts matter, randomize `configs` in Qualtrics instead. Add `&skip=intro` to a preview link to jump straight to part 1.
 
 **A round** (market and both situations drawn fresh each round):
 
-1. **Send.** North sees the situations table, its own situation and targets, and (R1 only) an AI suggestion from `message_rules.csv`. It sends any of the four descriptions.
-2. **Read & ship.** South's message is `message_rules[arm, South's situation]`. Both messages go through `forwarding_rules.csv`, which depends on the market. South ships `opponent_shipments[arm, South's situation, message delivered to South]`. North sees what was delivered from South and picks a shipment and a guess of South's shipment. The chart shows expected cost at the configured p.
-3. **Results.** The market, both shipments, a cost breakdown, and the messages sent and delivered in both directions.
+1. **Send.** North sees its situation on one line ("Increase if high · Low market (80%): ship 25 fewer crates · High market (20%): ship 25 more crates"), the timing reminder (or the announced market under Early), then "What will you tell South?" with the AI suggestion just above the four buttons when it's on. "Show all situations" opens the table.
+2. **Read & ship.** Your situation and the **Message from Mediator** side by side, with "Show all situations" and (selective only) "Forwarding rule" buttons. Under Delayed, the market is announced at the top. North picks a shipment and a guess of South's shipment. Under selective forwarding it also enters the **chance the market is high (%)**, which the expected-cost chart then uses instead of p. Once the market is announced, the chart uses it.
+3. **Results.** Cost, then "Bonus if this round is selected: $…", the market, both shipments, a cost breakdown, and the messages in both directions.
 
 **Cost:** `[(1−γ)(A − D)² + γ(A − A_South)²] / 100`, with D taken from North's true situation and the realized market. Shown to 2 decimals.
 
-**Session:** 2 instruction pages, 2 practice rounds, a 5-question quiz built from the arm (two tries; failing twice ends the study), then 8 paid rounds with an attention check after round 4. One paid round is picked at random for the bonus. `SESSION` and `ATTENTION_AFTER` at the top of `client/study1/main.jsx` set these.
+**Session:** 2 instruction pages (the second shows part 1's rules), 2 practice rounds under part 1's configuration, Zhiwei's 6-question quiz (`client/study1/quiz.jsx`; two tries, all six right; failing twice ends the study), then each part's rule screen followed by its 8 rounds. Attention check after round 4 of part 2. One round per part is paid; the three part bonuses add up (`$2 − 2¢ × cost` each, placeholder rates). `SESSION` and `ATTENTION` at the top of `client/study1/main.jsx` set these.
 
-**Researcher page:** `study1.html?researcher=1` lists every arm read-only (parameters, targets, reporting rule, forwarding table, South's shipments) and links to a player preview. Parameters can't be edited, because South's shipments are precomputed for each arm.
+**Researcher page:** `study1.html?researcher=1` lists every arm and configuration read-only (parameters, timing, targets, South's reporting rule and shipments per market, forwarding table) and links to a player preview.
 
-**Data:** each round records the market, both situations, the suggestion, what North sent and whether it followed the suggestion or was truthful, both delivered messages, South's message and shipment (stored as `partner…` fields), North's shipment and guess, cost (and the spec's points), timings and help-modal opens.
+**Data:** the header holds `configs`, `blockOrder`, the parameters of each arm, the quiz and attention answers, `paidRounds` (one per part) and the total `bonusDollars`. Each round records `block`/`blockId`/`config`/`timing`/`forwarding`, the market, both situations, the suggestion, what North sent, `truthful`, and `equivalentToTruth` (the report gets the same South shipment as the truth in every case North can't rule out; design doc Sec 3). It also has both delivered messages, South's message and shipment (`partner…` fields), North's shipment and guess, `beliefHigh` (selective only) and `pHighUsed`, cost, spec points, `bonusIfSelected`, timings and help-modal opens.
 
-**Qualtrics:** the embedded `arm` field must now hold an `arm_id` (the old A/B/C values fall back to a random arm). Results come back through `postMessage` to the parent, or through the `cf_total` (bonus in dollars) and `cf_data` parameters on `?return=`. For the pilot, randomize `arm` over these 8 values: `B019_unchanged_R0`, `B019_unchanged_R1`, `B019_selective_R0`, `B019_selective_R1`, `B185_unchanged_R0`, `B185_unchanged_R1`, `B185_selective_R0`, `B185_selective_R1`.
+**Refreshing.** Progress is saved in the participant's browser after every step, keyed by `pid` (the Qualtrics ResponseID; `client/study1/progress.js`). A refresh, or closing and reopening the survey link, resumes in the same place with the same parts, configurations and draws:
+- a sent message or confirmed shipment can't be redone;
+- used quiz tries stay used;
+- answers typed on the current screen but not submitted are lost.
+
+Each resume is logged in `resumes`. Without a `pid` nothing is saved, so researcher previews always start fresh; `&fresh=1` clears the saved progress for a `pid` when testing. The data is kept by the browser for the survey site; it's meant to survive refreshes, not weeks.
+
+**Qualtrics:** `qualtrics/crate-factory-solo.qsf` shows the game in a frame and passes `configs=${e://Field/configs}` and `pid=${e://Field/ResponseID}`. Leave the `configs` field empty to let the page randomize, or set it from a Qualtrics randomizer. Don't set the old `arm` field: a filled-in `arm` would play a single part. Results come back through `postMessage` to the survey page, which saves `cf_total` (total bonus in dollars) and `cf_data` (the full data, about 20 KB). The `?return=` redirect still works for the bonus, but the full data is now too long to fit in a link.
+
+**Hosting (Vercel).** `vercel.json` builds only this page (`npm run build:study1 --prefix client` → `client/dist-study1`). To set up, either:
+- In the Vercel dashboard, choose *Add New → Project* and import this GitHub repo. The settings come from `vercel.json`, so leave the root directory as the repo root.
+- Or from the repo root, run `npx vercel` once to link a project, then `npx vercel --prod`.
+
+After the first production deploy:
+1. Open the production URL in a private window and check it loads without a Vercel login. Vercel's deployment protection can put preview links behind a login, which participants can't pass inside the survey frame.
+2. The live site is **https://crate-factory.vercel.app** (project `crate-factory`). The `.qsf` already points there; in an existing survey, replace the old Netlify address in the game question's iframe. Redeploy after changes with `npx vercel --prod` from the repo root.
+
+**Open questions for Zhiwei** (built with the default noted):
+
+- The quiz's forwarding table (questions 4–6) is not the P3_S0 rule players get: in the quiz, "Always decrease" is never delivered in a low market; in P3_S0 it is. Built exactly as in quiz.pdf.
+- Quiz question 1 now says "Message from Mediator", to match the renamed screen.
+- The chance-the-market-is-high question is asked only under selective forwarding (layout doc). H3 compares beliefs with P3_B0 too; to ask it there, change `asksBelief` in `client/game/screens.jsx`.
+- Pay: one round per part, $2 − 2¢ × cost each, added up (up to $6). The per-block add-ons in the layout doc were worked out for the old B blocks.
+- Shipment range kept at −175…+175 for P1–P3.
 
 ```sh
 node --test shared/    # rules checked against the SPEC.md worked example
 cd client
-npm run dev:study1     # http://localhost:8855/study1.html?arm=B019_selective_R1
-npm run build:study1   # static files in client/dist-study1/; drag that folder onto Netlify
+npm run dev:study1     # http://localhost:8855/study1.html?configs=P3_S0,P1_E0,P2_D0
+npm run build:study1   # static files in client/dist-study1/ (Vercel runs this itself; see Hosting above)
 ```

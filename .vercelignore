@@ -1,0 +1,9 @@
+# Keep CLI uploads small: Vercel installs and builds client/ itself (see vercel.json).
+node_modules
+client/node_modules
+server/node_modules
+client/dist
+client/dist-study1
+.empirica
+.claude
+.DS_Store

@@ -2,7 +2,7 @@
 // a player preview of any of them. Parameters are not editable here: South's
 // shipments are precomputed for each arm, so changing a number would make them stale.
 import React, { useMemo, useState } from "react";
-import { ACTIVE_BLOCKS } from "../../shared/arms/active.js";
+import { ACTIVE_BLOCKS, STUDY1_BLOCKS } from "../../shared/arms/active.js";
 import {
   COST_SCALE,
   armIds,
@@ -24,12 +24,20 @@ const Field = ({ label, value }) => (
 export function Researcher({ tables }) {
   const ids = useMemo(() => armIds(tables), [tables]);
   const blocks = useMemo(() => [...new Set(tables.arms.map((a) => a.block_id))], [tables]);
-  const [block, setBlock] = useState(ACTIVE_BLOCKS[0]);
+  const [block, setBlock] = useState(STUDY1_BLOCKS[0]);
   const [forwarding, setForwarding] = useState("selective");
   const [recommend, setRecommend] = useState(true);
-  const id = `${block}_${forwarding}_R${recommend ? 1 : 0}`;
+  const study1 = STUDY1_BLOCKS.includes(block);
+  const configs = tables.arms.filter((a) => a.block_id === block);
+  const [config, setConfig] = useState(null);
+  const id = study1
+    ? configs.some((a) => a.arm_id === config)
+      ? config
+      : configs[0].arm_id
+    : `${block}_${forwarding}_R${recommend ? 1 : 0}`;
   const arm = ids.includes(id) ? buildArm(tables, id) : null;
-  const preview = `${window.location.pathname}?arm=${id}`;
+  const preview = `${window.location.pathname}?configs=${id}`;
+  const markets = arm && arm.timing !== "basic" ? ["low", "high"] : ["low"];
 
   return (
     <div className="h-screen overflow-auto bg-paper">
@@ -48,11 +56,24 @@ export function Researcher({ tables }) {
               {blocks.map((b) => (
                 <option key={b} value={b}>
                   {b}
-                  {ACTIVE_BLOCKS.includes(b) ? " (in use)" : ""}
+                  {STUDY1_BLOCKS.includes(b) ? " (Study 1)" : ACTIVE_BLOCKS.includes(b) ? " (2-player)" : ""}
                 </option>
               ))}
             </select>
           </label>
+          {study1 ? (
+            <label className="space-y-1">
+              <div className="text-[13px] text-muted">Configuration</div>
+              <select value={id} onChange={(e) => setConfig(e.target.value)} className="h-11 rounded-md border border-ink/30 bg-surface px-3 text-[16px]">
+                {configs.map((a) => (
+                  <option key={a.arm_id} value={a.arm_id}>
+                    {a.arm_id} · {a.timing} · {a.forwarding} · suggestion {a.recommendation_on ? "on" : "off"} · {pct(a.allocation)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+          <>
           <div className="space-y-1">
             <div className="text-[13px] text-muted">Mediator mode</div>
             <div className="flex rounded-md border border-ink/30 overflow-hidden">
@@ -72,6 +93,8 @@ export function Researcher({ tables }) {
             <input type="checkbox" checked={recommend} onChange={(e) => setRecommend(e.target.checked)} className="h-5 w-5 accent-[#1d1c1a]" />
             AI suggestion on
           </label>
+          </>
+          )}
           <div className="font-mono text-[15px] text-ink">arm = {id}</div>
         </div>
 
@@ -89,6 +112,7 @@ export function Researcher({ tables }) {
                 <Field label="Low market z_L" value={arm.zL} />
                 <Field label="High market z_H" value={arm.zH} />
                 <Field label="Chance of high p" value={pct(arm.p)} />
+                <Field label="Market announced" value={arm.timing} />
               </div>
               <div>
                 <Section>Targets</Section>
@@ -120,14 +144,19 @@ export function Researcher({ tables }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {arm.displayOrder.map((s) => (
-                      <tr key={s} className="border-t border-line">
-                        <td className="py-1.5">{situationName(arm, s)}</td>
-                        <td className={`py-1.5 ${arm.messageRule[s] !== s ? "font-semibold text-accent" : ""}`}>
-                          {situationName(arm, arm.messageRule[s])}
-                        </td>
-                      </tr>
-                    ))}
+                    {markets.flatMap((mk) =>
+                      arm.displayOrder.map((s) => (
+                        <tr key={`${mk}${s}`} className="border-t border-line">
+                          <td className="py-1.5">
+                            {situationName(arm, s)}
+                            {markets.length > 1 && <span className="text-muted"> ({mk} market)</span>}
+                          </td>
+                          <td className={`py-1.5 ${arm.report[mk][s] !== s ? "font-semibold text-accent" : ""}`}>
+                            {situationName(arm, arm.report[mk][s])}
+                          </td>
+                        </tr>
+                      )),
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -153,16 +182,21 @@ export function Researcher({ tables }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {arm.displayOrder.map((s) => (
-                      <tr key={s} className="border-t border-line">
-                        <td className="py-1.5 text-left">{situationName(arm, s)}</td>
-                        {arm.displayOrder.map((m) => (
-                          <td key={m} className="py-1.5 font-mono tabular-nums">
-                            {formatCrates(arm.programmed[s][m], 1)}
+                    {markets.flatMap((mk) =>
+                      arm.displayOrder.map((s) => (
+                        <tr key={`${mk}${s}`} className="border-t border-line">
+                          <td className="py-1.5 text-left">
+                            {situationName(arm, s)}
+                            {markets.length > 1 && <span className="text-muted"> ({mk} market)</span>}
                           </td>
-                        ))}
-                      </tr>
-                    ))}
+                          {arm.displayOrder.map((m) => (
+                            <td key={m} className="py-1.5 font-mono tabular-nums">
+                              {formatCrates(arm.programmed[mk][s][m], 1)}
+                            </td>
+                          ))}
+                        </tr>
+                      )),
+                    )}
                   </tbody>
                 </table>
               </div>

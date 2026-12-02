@@ -44,7 +44,7 @@ export function resolveSends(arm, draw, sent) {
   const final = {};
   for (const role of ROLES) {
     const auto = sent[role] === undefined || sent[role] === null;
-    final[role] = { sent: auto ? programmedMessage(arm, draw.situation[role]) : sent[role], sentAuto: auto };
+    final[role] = { sent: auto ? programmedMessage(arm, draw.situation[role], draw.market) : sent[role], sentAuto: auto };
   }
   const out = {};
   for (const role of ROLES) {
@@ -66,7 +66,7 @@ export function resolveShips(arm, draw, msgs, ship) {
   for (const role of ROLES) {
     const auto = ship[role] === undefined || ship[role] === null;
     final[role] = {
-      ship: auto ? programmedShipment(arm, draw.situation[role], msgs[role].fromPartner) : clampShip(arm, ship[role]),
+      ship: auto ? programmedShipment(arm, draw.situation[role], msgs[role].fromPartner, draw.market) : clampShip(arm, ship[role]),
       shipAuto: auto,
     };
   }

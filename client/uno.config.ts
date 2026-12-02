@@ -17,8 +17,8 @@ export default defineConfig({
       surface: "#fbfaf7",
       ink: "#1d1c1a",
       line: "#dcd6c8",
-      muted: "#77705f",
-      faint: "#a8a293",
+      muted: "#5e5849", // ~6:1 on paper; was #77705f (under 4.5:1)
+      faint: "#8f8979",
       accent: "#e2571e",
       up: "#2e6b4a",
       down: "#a83a2c",

@@ -10,7 +10,9 @@ import {
   forwardingChangesAnything,
   points,
   forwardBoth,
+  equivalentToTruth,
   playProgrammedPartner,
+  programmedShipment,
   suggestion,
   target,
 } from "./rules.js";
@@ -33,7 +35,7 @@ test("shared/arms/tables.js matches the CSVs (else run node scripts/build-arms.m
 
 test("every arm loads and its targets follow the formula", () => {
   const ids = armIds(tables);
-  assert.equal(ids.length, 96);
+  assert.equal(ids.length, 103); // 96 B arms + 7 Study 1 configurations (P1–P3)
   for (const id of ids) {
     const arm = buildArm(tables, id);
     const { zL, zH, b, q } = arm;
@@ -111,4 +113,76 @@ test("active arms are the pilot blocks", async () => {
   const { ACTIVE_ARM_IDS } = await import("./arms/index.js");
   assert.equal(ACTIVE_ARM_IDS.length, 8);
   assert.ok(ACTIVE_ARM_IDS.every((id) => /^B(019|185)_/.test(id)));
+});
+
+// ---------------------------------------------------------------- Study 1 (P1–P3), from the design update
+
+test("P configurations: timing, allocation and shared settings", () => {
+  const want = { P1_E0: ["early", 0.5], P1_D0: ["delayed", 0.35], P1_D1: ["delayed", 0.15], P2_B0: ["basic", 0.5], P2_D0: ["delayed", 0.5], P3_B0: ["basic", 0.5], P3_S0: ["basic", 0.5] };
+  for (const [id, [timing, allocation]] of Object.entries(want)) {
+    const arm = buildArm(tables, id);
+    assert.equal(arm.timing, timing, id);
+    assert.equal(arm.allocation, allocation, id);
+    assert.equal(arm.b, 50);
+    assert.equal(arm.gamma, 0.4);
+  }
+  assert.equal(buildArm(tables, "B019_selective_R1").timing, "basic");
+  assert.equal(buildArm(tables, "P1_D1").recommend, true);
+  assert.equal(buildArm(tables, "P3_S0").forwarding, "selective");
+});
+
+test("P1_E0: South pools small into large reports only in a high market", () => {
+  const arm = buildArm(tables, "P1_E0");
+  assert.deepEqual(arm.report.low, [0, 1, 2, 3]);
+  assert.deepEqual(arm.report.high, [0, 0, 3, 3]);
+  // Large increase South, North's message delivered as Small increase.
+  assert.equal(playProgrammedPartner(arm, { market: "low", partnerSituation: 0, sent: 1 }).partnerShip, 76);
+  assert.equal(playProgrammedPartner(arm, { market: "high", partnerSituation: 0, sent: 1 }).partnerShip, 115);
+  // In a high market small vs large gets the same South response, so the false Large report is equivalent.
+  assert.equal(equivalentToTruth(arm, 1, 0, "high"), true);
+  assert.equal(equivalentToTruth(arm, 1, 0, "low"), false);
+});
+
+test("P1_D0: South's shipment differs by about 29 crates between small and large reports", () => {
+  const arm = buildArm(tables, "P1_D0");
+  assert.equal(programmedShipment(arm, 0, 0, "high") - programmedShipment(arm, 0, 1, "high"), 29);
+  assert.equal(equivalentToTruth(arm, 1, 0, "high"), false);
+});
+
+test("P2_B0: South sends Always increase and ignores the message", () => {
+  const arm = buildArm(tables, "P2_B0");
+  assert.deepEqual(arm.report.low, [0, 0, 0, 0]);
+  for (const m of ["low", "high"]) for (let s = 0; s < 4; s++) assert.equal(new Set(arm.programmed[m][s]).size, 1);
+  for (let sent = 0; sent < 4; sent++) assert.equal(equivalentToTruth(arm, 1, sent, "low"), true);
+});
+
+test("P3_S0: the selective rule from the design doc, in both directions", () => {
+  const arm = buildArm(tables, "P3_S0");
+  assert.deepEqual(arm.forward.low, [0, 3, 0, 3]);
+  assert.deepEqual(arm.forward.high, [1, 0, 3, 2]);
+  assert.deepEqual(forwardBoth(arm, "high", 0, 3), { toPartner: 1, fromPartner: 2 });
+  // Truthful South: a delivered 0 or 3 means a high market about 5% of the time, 1 or 2 always.
+  const post = (d) => {
+    let hi = 0, all = 0;
+    for (const m of ["low", "high"])
+      for (const s of arm.situations) {
+        if (arm.forward[m][arm.report[m][s.id]] !== d) continue;
+        const w = (m === "high" ? arm.p : 1 - arm.p) * s.prob;
+        all += w;
+        if (m === "high") hi += w;
+      }
+    return hi / all;
+  };
+  assert.ok(Math.abs(post(0) - 0.0476) < 1e-3);
+  assert.ok(Math.abs(post(3) - 0.0476) < 1e-3);
+  assert.equal(post(1), 1);
+  assert.equal(post(2), 1);
+});
+
+test("expected cost uses an announced market or an estimate instead of p", async () => {
+  const { expectedCost, cost } = await import("./rules.js");
+  const arm = buildArm(tables, "P2_D0");
+  // With the market known to be high, expected cost is the realized cost at the high target.
+  assert.ok(Math.abs(expectedCost(arm, 20, 1, 10, 1) - cost(arm, 20, 25, 10)) < 1e-9);
+  assert.ok(Math.abs(expectedCost(arm, 20, 1, 10, 0) - cost(arm, 20, -45, 10)) < 1e-9);
 });
