@@ -35,6 +35,7 @@ import { SoloRound, makeSoloRound } from "../game/solo";
 import { Researcher } from "./researcher";
 import { study1Quiz } from "./quiz";
 import { clearProgress, loadProgress, saveProgress } from "./progress";
+import { saveCompletedGame } from "../src/firebase";
 
 const params = new URLSearchParams(window.location.search);
 const pickRandom = (list) => list[Math.floor(Math.random() * list.length)];
@@ -236,14 +237,21 @@ function Done({ data }) {
   const { returnUrl } = settings;
 
   useEffect(() => {
-    if (embedded) window.parent.postMessage({ source: "crate-factory", data }, "*");
-    if (returnUrl) {
-      const url = new URL(returnUrl);
-      url.searchParams.set("cf_total", data.bonusDollars);
-      url.searchParams.set("cf_screened", data.screenedOut ? 1 : 0);
-      url.searchParams.set("cf_data", JSON.stringify(data));
-      window.location.assign(url.toString());
-    }
+    let active = true;
+    saveCompletedGame("study1Games", data.pid || crypto.randomUUID(), data)
+      .catch((error) => console.error("Could not save completed study data to Firebase", error))
+      .finally(() => {
+        if (!active) return;
+        if (embedded) window.parent.postMessage({ source: "crate-factory", data }, "*");
+        if (returnUrl) {
+          const url = new URL(returnUrl);
+          url.searchParams.set("cf_total", data.bonusDollars);
+          url.searchParams.set("cf_screened", data.screenedOut ? 1 : 0);
+          url.searchParams.set("cf_data", JSON.stringify(data));
+          window.location.assign(url.toString());
+        }
+      });
+    return () => { active = false; };
   }, []);
 
   const download = () => {

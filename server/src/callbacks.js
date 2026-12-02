@@ -24,7 +24,7 @@ import {
   resolveShips,
   startView,
 } from "../../shared/pair.js";
-import { roundRecord } from "../../shared/record.js";
+import { armSummary, roundNumbers, roundRecord } from "../../shared/record.js";
 import { bonusDollars } from "../../shared/rules.js";
 
 export const Empirica = new ClassicListenersCollector();
@@ -41,6 +41,7 @@ Empirica.onGameStart(({ game }) => {
   const { arm: armId } = game.get("treatment");
   loadArm(armId); // throws early on a bad treatment
   game.set("armId", armId);
+  game.set("startedAt", new Date().toISOString());
 
   const roles = Math.random() < 0.5 ? ROLES : [...ROLES].reverse();
   game.players.forEach((player, i) => {
@@ -109,21 +110,42 @@ function endShip(round, game) {
     const { suggestion } = startView(arm, draw.situation[role]);
     const result = { n, practice: false, suggestion, ...results[role] };
     player.round.set("result", result);
-    player.round.set("record", roundRecord({ ...sends[role], ...ships[role], ...result }));
+    const record = roundRecord({ ...sends[role], ...ships[role], ...result });
+    player.round.set("record", record);
+    const records = [...(player.get("records") || []), record];
+    player.set("records", records);
     const history = [...(player.get("paidRounds") || []), { n, cost: result.cost }];
     player.set("paidRounds", history);
-    if (n === PAIR_SESSION.paid) setBonus(player, history);
+    if (n === PAIR_SESSION.paid) {
+      const bonus = setBonus(player, history);
+      player.set("completionData", roundNumbers({
+        game: "crate-factory-empirica",
+        version: 1,
+        participantId: player.id,
+        role,
+        config: armSummary(arm),
+        startedAt: game.get("startedAt"),
+        finishedAt: new Date().toISOString(),
+        dropped: Boolean(player.get("dropped")),
+        screenedOut: Boolean(player.get("screenedOut")),
+        onboarding: player.get("onboarding") || null,
+        rounds: records,
+        bonus,
+      }));
+    }
   }
 }
 
 // One paid round is picked at random for the bonus.
 function setBonus(player, history) {
   const pick = history[Math.floor(Math.random() * history.length)];
-  player.set("bonus", {
+  const bonus = {
     round: pick.n,
     cost: Number(pick.cost.toFixed(2)),
     dollars: Number(bonusDollars(PAIR_SESSION.pay, pick.cost).toFixed(2)),
-  });
+  };
+  player.set("bonus", bonus);
+  return bonus;
 }
 
 // What the client writes when a player finishes each stage.
