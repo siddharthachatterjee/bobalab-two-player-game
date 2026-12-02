@@ -2,8 +2,8 @@
 
     python3 scripts/build_qualtrics.py [game URL]
 
-The survey has one page. The game fills the whole window (an iframe), and its script
-saves the short cf_* fields the game sends when it finishes (shared/record.js,
+The survey has one page. Its script opens the game in a full-window iframe (the question
+text is only a placeholder, so the Qualtrics editor stays usable), saves the short cf_* fields the game sends when it finishes (shared/record.js,
 qualtricsFields) and moves on. Every field is declared in the Survey Flow, because
 Qualtrics only keeps embedded data that's declared there. Import the file in Qualtrics
 with Create new project -> Survey -> Import a QSF file. Standard library only.
@@ -27,20 +27,31 @@ FIELDS = SUMMARY_FIELDS + ROUND_FIELDS
 # "configs" may be set by a Qualtrics randomizer; empty lets the game draw the parts itself.
 INPUT_FIELDS = ["configs"]
 
-IFRAME = (
-    f'<iframe src="{GAME_URL}/?configs=${{e://Field/configs}}&amp;pid=${{e://Field/ResponseID}}" '
-    'title="Crate Factory" allow="fullscreen" '
-    'style="position:fixed; top:0; left:0; width:100vw; height:100vh; border:0; '
-    'z-index:2147483647; background:#f3f0e8;"></iframe>'
-)
+# The question text is only a placeholder: the script below creates the full-window
+# frame when the page runs. (A frame in the question text also covered the Qualtrics
+# editor, which shows question HTML as-is but doesn't run question scripts.)
+# Participants may glimpse it while the game loads, so it's worded for them. In the
+# editor it marks where the game goes; use Preview to play.
+PLACEHOLDER = '<div class="cf-placeholder">Loading the game…</div>'
 
 SCRIPT = """Qualtrics.SurveyEngine.addOnload(function () {
   var q = this;
   var done = false;
   q.hideNextButton();
+
+  // The game, full-window over the survey page. Piped text is filled in by Qualtrics.
+  var frame = document.createElement("iframe");
+  frame.src = "%(url)s/?configs=" + encodeURIComponent("${e://Field/configs}") +
+    "&pid=" + encodeURIComponent("${e://Field/ResponseID}");
+  frame.title = "Crate Factory";
+  frame.setAttribute("allow", "fullscreen");
+  frame.style.cssText = "position:fixed; top:0; left:0; width:100vw; height:100vh; border:0; " +
+    "z-index:2147483647; background:#f3f0e8;";
+  document.body.appendChild(frame);
+
   window.addEventListener("message", function (e) {
     // Only results from the game's own site, and only once.
-    if (e.origin !== "%s") return;
+    if (e.origin !== "%(origin)s") return;
     if (!e.data || e.data.source !== "crate-factory" || !e.data.fields || done) return;
     done = true;
     var f = e.data.fields;
@@ -51,10 +62,11 @@ SCRIPT = """Qualtrics.SurveyEngine.addOnload(function () {
       try { Qualtrics.SurveyEngine.setEmbeddedData(k, v); } catch (err) {}
       try { Qualtrics.SurveyEngine.setJSEmbeddedData(k, v); } catch (err) {}
     }
+    if (frame.parentNode) frame.parentNode.removeChild(frame);
     q.showNextButton();
     q.clickNextButton();
   });
-});""" % ORIGIN
+});""" % {"url": GAME_URL, "origin": ORIGIN}
 
 
 def field(name):
@@ -66,7 +78,7 @@ def main():
     qsf = json.loads(QSF.read_text())
     for el in qsf["SurveyElements"]:
         if el["Element"] == "SQ" and el["Payload"].get("DataExportTag") == "game":
-            el["Payload"]["QuestionText"] = IFRAME
+            el["Payload"]["QuestionText"] = PLACEHOLDER
             el["Payload"]["QuestionJS"] = SCRIPT
         if el["Element"] == "FL":
             blocks = [f for f in el["Payload"]["Flow"] if f["Type"] != "EmbeddedData"]
