@@ -195,9 +195,6 @@ function App() {
     <div data-scroller className="h-screen overflow-auto bg-paper">
       <div className="flex min-h-full flex-col">
         <div className="flex-1">{screen}</div>
-        <footer className="mx-auto w-full max-w-4xl px-4 pb-5 text-center text-[12px] text-muted sm:px-6">
-          Disclaimer: Other player is simulated.
-        </footer>
       </div>
     </div>
   );
