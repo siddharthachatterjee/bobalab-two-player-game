@@ -1,17 +1,18 @@
-"""Turns a Qualtrics export of the Study 1 survey into two tables.
+"""Turns a Qualtrics export of the Study 1 survey (guessing game) into two tables.
 
     python3 scripts/parse_qualtrics.py export.csv [output folder]
 
 In Qualtrics: Data & Analysis -> Export & Import -> Export data -> CSV ("Use choice text").
 Writes, next to the export unless a folder is given:
 
-  participants.csv  one row per response: ids, configurations, part order, quiz and
-                    attention results, refreshes, the paid week of each part and the bonus
-  weeks.csv         one row per participant per week (2 practice + 24 paid), with the
-                    round fields of shared/record.js under their full names
+  participants.csv  one row per response: ids, configurations, part order, first role per
+                    part, check and attention results, refreshes, the paid rounds and bonus
+  rounds.csv        one row per participant per round (4 practice + 24), with the round
+                    fields of shared/guess.js (roundRecord) under their full names
 
-The game sends short fields (cf_*; see qualtricsFields in shared/record.js). Newer Qualtrics
-layouts store them as __js_cf_*; either works. Standard library only.
+The game sends short fields (cf_*; see qualtricsFields in shared/guess.js). Newer Qualtrics
+layouts store them as __js_cf_*; either works. Data version 6 is the guessing game; older
+responses (version 5, the shipping game) are skipped. Standard library only.
 """
 
 import csv
@@ -19,18 +20,18 @@ import json
 import sys
 from pathlib import Path
 
-# Short key -> full name; must match ROUND_KEYS in shared/record.js.
+# Short key -> full name; must match ROUND_KEYS in shared/guess.js.
 ROUND_KEYS = {
-    "round": "n", "practice": "p", "block": "b", "blockId": "bi", "config": "c", "timing": "t", "forwarding": "f",
-    "market": "m", "situation": "s", "suggestion": "sg", "sent": "se", "sentAuto": "sa", "truthful": "tr",
-    "equivalentToTruth": "eq", "followedSuggestion": "fs", "toPartner": "tp", "partnerSituation": "ps",
-    "partnerSent": "pse", "fromPartner": "fp", "partnerShip": "psh", "ship": "sh", "shipAuto": "sha", "guess": "g",
-    "beliefHigh": "bh", "pHighUsed": "ph", "guessTouched": "gt", "shipTouched": "st", "chartUses": "cu",
-    "expectedCostAtShip": "ec", "target": "tg", "cost": "co", "points": "pt", "bonusIfSelected": "bs",
-    "secSend": "ts", "secShip": "tsh", "helpSend": "hs", "helpShip": "hh",
+    "part": "pa", "practice": "p", "block": "b", "config": "c", "timing": "t", "forwarding": "f",
+    "suggestionShown": "sg", "role": "ro", "firstRole": "fr", "n": "n", "state": "st", "s": "s", "card": "k",
+    "sent": "se", "delivered": "d", "truthful": "tr", "guess": "g", "actual": "a", "target": "tg",
+    "reference": "rf", "loss": "l", "bonusIfSelected": "bs", "reportBy": "rb", "guessBy": "gb", "secs": "ts",
+    "opened": "o",
 }
 LONG = {s: l for l, s in ROUND_KEYS.items()}
-HELP = ["forwarding", "cost", "situations"]  # order of the help-count lists
+OPENED = ["cards", "rule"]  # order of the opened-count list
+CARDS = ["10 + s", "-10 + s", "10 - s", "-10 - s"]  # card indexes in the data
+ROUNDS = 28
 
 
 def read_export(path):
@@ -60,10 +61,10 @@ def main():
     out = Path(sys.argv[2]) if len(sys.argv) > 2 else src.parent
     out.mkdir(parents=True, exist_ok=True)
 
-    people, weeks = [], []
+    people, rounds = [], []
     for row in read_export(src):
-        if not get(row, "cf_v").isdigit():
-            continue  # a header row, or a response that didn't finish the game
+        if get(row, "cf_v") != "6":
+            continue  # a header row, an unfinished response, or the old shipping game
         rid = row.get("ResponseId") or row.get("ResponseID") or ""
         pid = get(row, "cf_pid") or rid
         paid = loads(get(row, "cf_paid"), [])
@@ -75,35 +76,40 @@ def main():
             "pid": pid,
             "configs": get(row, "cf_configs"),
             "block_order": get(row, "cf_order"),
+            "first_roles": get(row, "cf_roles"),
             "screened_out": get(row, "cf_screened"),
-            "quiz_attempts": len(quiz),
-            "quiz_correct_last": quiz[-1][0] if quiz else "",
+            "quiz_attempts": len([q for q in quiz if isinstance(q, list)]),
+            "quiz_correct_last": quiz[-1][0] if quiz and isinstance(quiz[-1], list) else "",
             "attention_passed": attention[0][3] if attention else "",
             "resumes": sum(r.get("dropped", 0) if isinstance(r, dict) else 1 for r in resumes),
             "started": get(row, "cf_start"),
             "finished": get(row, "cf_end"),
             "bonus_dollars": get(row, "cf_total"),
         }
-        for part, config, week, cost, bonus in paid:
+        for part, config, role, n, loss, bonus in paid:
+            key = f"part{part}_{'reporter' if role == 'R' else 'guesser'}"
             person[f"part{part}_config"] = config
-            person[f"part{part}_paid_week"] = week
-            person[f"part{part}_cost"] = cost
-            person[f"part{part}_bonus"] = bonus
+            person[f"{key}_round"] = n
+            person[f"{key}_loss"] = loss
+            person[f"{key}_bonus"] = bonus
         people.append(person)
 
-        for i in range(1, 27):
-            w = loads(get(row, f"cf_r{i:02d}"), None)
-            if not w:
+        for i in range(1, ROUNDS + 1):
+            r = loads(get(row, f"cf_r{i:02d}"), None)
+            if not r:
                 continue
-            rec = {"ResponseId": rid, "pid": pid, "week_index": i}
-            for s, v in w.items():
+            rec = {"ResponseId": rid, "pid": pid, "round_index": i}
+            for s, v in r.items():
                 name = LONG.get(s, s)
-                if name in ("helpSend", "helpShip") and isinstance(v, list):
-                    for h, n in zip(HELP, v):
-                        rec[f"{name}_{h}"] = n
+                if name == "opened" and isinstance(v, list):
+                    for h, n in zip(OPENED, v):
+                        rec[f"opened_{h}"] = n
                 else:
                     rec[name] = v
-            weeks.append(rec)
+            for k in ("card", "sent", "delivered"):
+                if isinstance(rec.get(k), int):
+                    rec[f"{k}_name"] = CARDS[rec[k]]
+            rounds.append(rec)
 
     def write(name, rows):
         cols = []
@@ -115,8 +121,8 @@ def main():
             w.writerows(rows)
 
     write("participants.csv", people)
-    write("weeks.csv", weeks)
-    print(f"{len(people)} participants, {len(weeks)} weeks -> {out / 'participants.csv'}, {out / 'weeks.csv'}")
+    write("rounds.csv", rounds)
+    print(f"{len(people)} participants, {len(rounds)} rounds -> {out / 'participants.csv'}, {out / 'rounds.csv'}")
 
 
 if __name__ == "__main__":

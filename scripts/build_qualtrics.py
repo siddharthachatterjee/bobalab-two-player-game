@@ -19,13 +19,14 @@ QSF = ROOT / "qualtrics" / "crate-factory-solo.qsf"
 GAME_URL = (sys.argv[1] if len(sys.argv) > 1 else "https://bobalab-crate-factory-game.vercel.app").rstrip("/")
 ORIGIN = "{0.scheme}://{0.netloc}".format(urlsplit(GAME_URL))
 
-# Must match qualtricsFields in shared/record.js (shared/record.test.js checks this file).
-SUMMARY_FIELDS = ["cf_v", "cf_total", "cf_screened", "cf_pid", "cf_configs", "cf_order", "cf_paid", "cf_quiz",
+# Must match qualtricsFields in shared/guess.js (shared/guess.test.js checks this file).
+SUMMARY_FIELDS = ["cf_v", "cf_total", "cf_screened", "cf_pid", "cf_configs", "cf_order", "cf_roles", "cf_paid", "cf_quiz",
                   "cf_attention", "cf_resumes", "cf_start", "cf_end"]
-ROUND_FIELDS = [f"cf_r{i:02d}" for i in range(1, 27)]
+ROUND_FIELDS = [f"cf_r{i:02d}" for i in range(1, 29)]  # 4 practice + 3 parts x 8
 FIELDS = SUMMARY_FIELDS + ROUND_FIELDS
-# "configs" may be set by a Qualtrics randomizer; empty lets the game draw the parts itself.
-INPUT_FIELDS = ["configs"]
+# "configs" (e.g. A_Early_R0,C_Basic_R0,B_Delayed_R0) and "roles" (first role per part, e.g.
+# RGR) may be set by a Qualtrics randomizer to counterbalance; empty lets the game draw them.
+INPUT_FIELDS = ["configs", "roles"]
 
 # The question text is only a placeholder: the script below creates the full-window
 # frame when the page runs. (A frame in the question text also covered the Qualtrics
@@ -42,6 +43,7 @@ SCRIPT = """Qualtrics.SurveyEngine.addOnload(function () {
   // The game, full-window over the survey page. Piped text is filled in by Qualtrics.
   var frame = document.createElement("iframe");
   frame.src = "%(url)s/?configs=" + encodeURIComponent("${e://Field/configs}") +
+    "&roles=" + encodeURIComponent("${e://Field/roles}") +
     "&pid=" + encodeURIComponent("${e://Field/ResponseID}");
   frame.title = "Crate Factory";
   frame.setAttribute("allow", "fullscreen");

@@ -4,12 +4,12 @@ Two plants, North and South, each choose how many more or fewer crates to ship t
 
 **Cost, not points.** Players see `cost = [(1−γ)(A − D)² + γ(A − A_partner)²] / 100` (`COST_SCALE` in `shared/rules.js`). That is the spec's loss, scaled so a 10-crate gap costs about 1. The spec's points are `B − c·100·cost`, so both rank choices the same way; the data records both. **Bonus:** one paid round is picked at random and pays `$2 − 2¢ × cost`, never below $0 (`pay` in `PAIR_SESSION` and in Study 1's `SESSION`). These rates are placeholders.
 
-**Arms in use.** Study 1 (1-player) uses parameter blocks **P1, P2, P3** and their 7 configurations (`STUDY1_BLOCKS` in `shared/arms/active.js`; see *Study 1* below). The 2-player game still uses `ACTIVE_BLOCKS`, currently **B019 and B185 (8 arms)**. To change those, edit the list and run `node scripts/build-arms.mjs`.
+**Arms in use.** Study 1 (1-player) is now the guessing game, with its own blocks A, B, C in `shared/guess.js` (see *Study 1* below); the P1–P3 shipping arms are no longer played. The 2-player game still uses `ACTIVE_BLOCKS`, currently **B019 and B185 (8 arms)**. To change those, edit the list and run `node scripts/build-arms.mjs`.
 
 There are two versions, built from the same code:
 
 - **2-player** (Empirica): two participants play each other. Below.
-- **1-player** (static page for Qualtrics): one participant against a programmed South plant. See *Study 1* further down.
+- **1-player** (static page for Qualtrics): Study 1, now a message-and-guessing game against a programmed player. See *Study 1* further down.
 
 ## Where things live
 
@@ -23,7 +23,7 @@ There are two versions, built from the same code:
 | `client/game/context.js` | `GameContext`: which plant the player runs, whether the partner is a program or a person, session shape. Every "North"/"South" label comes from here. | both |
 | `client/src/` | The Empirica app: `pair/PairIntro` (onboarding), `pair/PairRound` (paid rounds), `pair/Bonus` (exit) | 2-player |
 | `server/src/callbacks.js` | Empirica callbacks: moves values between attributes and `shared/pair.js` | 2-player |
-| `client/study1/` | The 1-player app and the researcher page | 1-player |
+| `client/study1/` | The 1-player guessing game: the app (`main.jsx`), its screens (`guess.jsx`) and saving; rules in `shared/guess.js` | 1-player |
 
 Round data is stored from the player's point of view (`situation`, `sent`, `toPartner`, `partnerSent`, `fromPartner`, `partnerShip`), so the same screens work for either plant.
 
@@ -52,57 +52,41 @@ empirica                                       # from the repo root
 
 **Before real data:** host the Empirica server somewhere participants can reach; set the lobby duration (default 5 minutes after the first player is ready) to suit how fast people arrive; and decide the pay rate (`PAIR_SESSION.pay`).
 
-## Study 1: shipping game against a programmed South plant (for Qualtrics)
+## Study 1: guessing game against a programmed player (for Qualtrics)
 
-One participant runs the North plant. The South plant is a program, and participants are told so. It's a static page with no server, sharing the rules and screens above.
+One participant plays a message-and-guessing game against a program, and is told so. It's a static page with no server. Rules and numbers: `shared/guess.js` (checked by `shared/guess.test.js`). Screens: `client/study1/guess.jsx`; the app and session: `client/study1/main.jsx`.
 
-**Design (Nov 2026 update, Zhiwei's `study_design_update.pdf`).** Each participant plays three parts, one per parameter block **P1, P2, P3**, in random order, 8 paid rounds each (24 in all). Each part gets one configuration of its block, drawn with the `allocation` column of `arms.csv`, and keeps it for all 8 rounds:
+**Design (Zhiwei, Dec 2, 2026: `study_design_update.pdf` and `game_designer_build_note.pdf`, the 6:29 PM versions).** The shipping game is gone. The reporter holds one of four cards, `10 + s`, `−10 + s`, `10 − s`, `−10 − s` (25% each), where s is the state: Small (75%) or Large (25%). The card's formula gives its **actual number**; the reporter's **private target is 4× that**. Rounds are role-separated: as **reporter**, the human sends a card message and the program guesses; as **guesser**, the program reports and the human guesses a whole number from −30 to 30. Losses: reporter `(guess − target)²`, guesser `(guess − actual)²`.
 
-| Block | Config | Market announced | Forwarding | AI suggestion | Allocation |
-|---|---|---|---|---|---|
-| P1 (z 55/85, p 30%, q 0.5) | P1_E0 | early | unchanged | off | 50% |
-| | P1_D0 | delayed | unchanged | off | 35% |
-| | P1_D1 | delayed | unchanged | on | 15% |
-| P2 (z 5/75, p 35%, q 0.2) | P2_B0 | basic | unchanged | off | 50% |
-| | P2_D0 | delayed | unchanged | off | 50% |
-| P3 (z 25/75, p 20%, q 0.8) | P3_B0 | basic | unchanged | off | 50% |
-| | P3_S0 | basic | selective | off | 50% |
+Each participant plays three parts, one per block **A, B, C** in random order, 8 rounds each: 4 in one role, then 4 in the other (a role-switch screen in between). Each part keeps one configuration:
 
-All three use b = 50 and γ = 0.4. **Early:** the market is shown on the Send page. **Delayed:** it's shown after the messages, on the Read & ship page. **Basic:** only on the Results page. South reports and ships by lookup from `shared/arms/source/south_behavior.xlsx`; where South knows the market (Early reports; Early and Delayed shipments), the lookup rows carry a `market`. To change any of this, edit the workbook or the `CONFIGS` table in `scripts/import_south_workbook.py`, then run `python3 scripts/import_south_workbook.py && node scripts/build-arms.mjs`. The old B blocks are still in the CSVs for the 2-player game.
+| Block | s (Small / Large) | Config | State announced | Forwarding | AI suggestion | Allocation |
+|---|---|---|---|---|---|---|
+| A | 12 / 14 | A_Early_R0 | before the report | unchanged | off | 50% |
+| | | A_Delayed_R0 | after the report, before the guess | unchanged | off | 35% |
+| | | A_Delayed_R1 | after the report, before the guess | unchanged | "Report your actual card" | 15% |
+| B | 0 / 18 | B_Basic_R0 | only in results | unchanged | off | 50% |
+| | | B_Delayed_R0 | after the report, before the guess | unchanged | off | 50% |
+| C | 4 / 14 | C_Basic_R0 | only in results | unchanged | off | 50% |
+| | | C_Selective_R0 | only in results | selective (public rule) | off | 50% |
 
-**Choosing configurations.** `?configs=P2_D0,P3_B0,P1_D1` fixes the order and configurations (one per block; a single id previews one part). Without it, the page shuffles the blocks and draws each configuration at random with the allocation weights. That gives the allocation on average, not exact counts (e.g. exactly 500/350/150); if exact counts matter, randomize `configs` in Qualtrics instead. Add `&skip=intro` to a preview link to jump straight to part 1.
+The program's reports and guesses are the spec's tables (`programReport`, `programGuess`); the test checks every on-path guess is the exact posterior mean of the programmed reports. AI suggestions appear on reporter rounds only.
 
-**A round** (market and both situations drawn fresh each round):
+**Choosing parts and roles.** `?configs=C_Selective_R0,A_Delayed_R1,B_Basic_R0` fixes the order and configurations (one per block; a single id previews one part). `?roles=RGR` fixes the first role of each part (R = reporter first). Without them the page shuffles the blocks, draws configurations with the allocation weights and flips a coin for each part's role order: right on average, not exact counts. The spec wants role order balanced within configuration, so for exact counts set `configs` and `roles` from a Qualtrics randomizer (both are passed through). `&skip=intro` jumps to part 1; `?researcher=1` lists preview links.
 
-1. **Send.** North sees its situation on one line ("Increase if high · Low market (80%): ship 25 fewer crates · High market (20%): ship 25 more crates"), the timing reminder (or the announced market under Early), then "What will you tell South?" with the AI suggestion just above the four buttons when it's on. "Show all situations" opens the table.
-2. **Read & ship.** Your situation and the **Message from Mediator** side by side, with "Show all situations" and (selective only) "Forwarding rule" buttons. Under Delayed, the market is announced at the top. North picks a shipment and a guess of South's shipment. Under selective forwarding it also enters the **chance the market is high (%)**, which the expected-cost chart then uses instead of p. Once the market is announced, the chart uses it.
-3. **Results.** Cost, then "Bonus if this round is selected: $…", the market, both shipments, a cost breakdown, and the messages in both directions.
+**Session:** 2 instruction pages, 4 unpaid practice rounds (A-Early, Small s = 12 announced; reporter with `−10 + s` then `10 − s`, then guesser against `10 + s` and `−10 − s`), a 3-question score check (two tries, all three right; failing twice ends the study), then each part's intro (roles, the state, when it's announced, the card table, the forwarding rule in C-Selective) and its 8 rounds. Card reference and forwarding rule stay one click away during rounds. Attention check after round 4 of part 2.
 
-**Cost:** `[(1−γ)(A − D)² + γ(A − A_South)²] / 100`, with D taken from North's true situation and the realized market. Shown to 2 decimals.
+**A round** is one decision. Reporter: your secret card with both possible actual numbers and targets (the realized one highlighted when announced), then four card buttons and *Send*. Guesser: the delivered message, the state if announced (otherwise "Before the message: Small 75%, Large 25%"), and one blank number box with −10/−1/+1/+10 buttons. Results: points lost with the calculation, "Bonus if this round is selected: about $…", and the state, true card, message sent and delivered, and the guess.
 
-**Session:** 2 instruction pages (the second shows part 1's rules), 2 practice rounds under part 1's configuration, Zhiwei's 6-question quiz (`client/study1/quiz.jsx`; two tries, all six right; failing twice ends the study), then each part's rule screen followed by its 8 rounds. Attention check after round 4 of part 2. One round per part is paid; the three part bonuses add up (`$2 − 2¢ × cost` each, placeholder rates). `SESSION` and `ATTENTION` at the top of `client/study1/main.jsx` set these.
+**Pay:** $6 for taking part, plus one reporter round and one guesser round per part picked at random (six in all). Reporter bonus `$2.25 − $0.0001 × loss`, guesser `$2 − $0.0005 × loss`; summed at full precision and rounded to cents once (`PAY` and `pickPaid` in `shared/guess.js`).
 
-**Researcher page:** `study1.html?researcher=1` lists every arm and configuration read-only (parameters, timing, targets, South's reporting rule and shipments per market, forwarding table) and links to a player preview.
+**Data** (version 6): the header has `configs`, `blockOrder`, `firstRoles`, the check and attention answers, `paidRounds` and `bonusDollars`. Each round (`roundRecord`) has part, block, configuration, timing, forwarding, whether the suggestion was shown, the human's role and the part's first role, round number, state and s, the reporter's true card, the message sent and delivered (card indexes 0–3 in the order above), `truthful`, the guess, actual number, target, the reference the human was scored against, loss, `bonusIfSelected`, who reported and who guessed, seconds to decide, and how often the card reference and rule were opened. Completed sessions also go to Firebase (`study1GuessingGames`).
 
-**Data:** the header holds `configs`, `blockOrder`, the parameters of each arm, the quiz and attention answers, `paidRounds` (one per part) and the total `bonusDollars`. Each round records `block`/`blockId`/`config`/`timing`/`forwarding`, the market, both situations, the suggestion, what North sent, `truthful`, and `equivalentToTruth` (the report gets the same South shipment as the truth in every case North can't rule out; design doc Sec 3). It also has both delivered messages, South's message and shipment (`partner…` fields), North's shipment and guess, `beliefHigh` (selective only) and `pHighUsed`, cost, spec points, `bonusIfSelected`, timings and help-modal opens.
+**Refreshing.** Progress is saved in the participant's browser after every step, keyed by `pid` (the Qualtrics ResponseID; `client/study1/progress.js`). A refresh resumes in the same place with the same parts and draws; a sent message or submitted guess can't be redone, and used check tries stay used. Each resume is logged. Without a `pid` nothing is saved; `&fresh=1` clears saved progress when testing.
 
-**Refreshing.** Progress is saved in the participant's browser after every step, keyed by `pid` (the Qualtrics ResponseID; `client/study1/progress.js`). A refresh, or closing and reopening the survey link, resumes in the same place with the same parts, configurations and draws:
-- a sent message or confirmed shipment can't be redone;
-- used quiz tries stay used;
-- answers typed on the current screen but not submitted are lost.
+**Qualtrics:** import `qualtrics/crate-factory-solo.qsf` (*Create new project → Survey → Import a QSF file*), then Publish. It's generated by `python3 scripts/build_qualtrics.py [game URL]` (default https://bobalab-crate-factory-game.vercel.app). It opens the game in a full-window iframe with `configs`, `roles` and `pid=${e://Field/ResponseID}`, saves the results when the game ends and moves on, and declares every result field in the Survey Flow. **Re-import it**: the fields changed for the guessing game.
 
-Each resume is logged in `resumes`. Without a `pid` nothing is saved, so researcher previews always start fresh; `&fresh=1` clears the saved progress for a `pid` when testing. The data is kept by the browser for the survey site; it's meant to survive refreshes, not weeks.
-
-**Qualtrics:** import `qualtrics/crate-factory-solo.qsf` (*Create new project → Survey → Import a QSF file*), then Publish. It's generated by `python3 scripts/build_qualtrics.py [game URL]` (default https://bobalab-crate-factory-game.vercel.app) and has:
-- the game in a full-window iframe, passing `configs=${e://Field/configs}` and `pid=${e://Field/ResponseID}`. Leave `configs` empty to let the game draw the parts, or set it from a Qualtrics randomizer.
-- a script that saves the results and moves on. It only accepts messages from the game's own web address, so rerun the build script if the game moves.
-- every result field declared in the Survey Flow, which Qualtrics needs in order to keep them.
-
-**Results in Qualtrics.** Qualtrics rejects or truncates long embedded-data values (about 1,000 characters in its newer survey layout), so the game sends many short fields instead of one (`qualtricsFields` in `shared/record.js`):
-- `cf_total`, `cf_screened`, `cf_pid`, `cf_configs`, `cf_order`, `cf_paid`, `cf_quiz`, `cf_attention`, `cf_resumes`, `cf_start`, `cf_end`
-- `cf_r01` … `cf_r26`: one week each, practice first, as JSON with short keys.
-
-Newer layouts store them as `__js_cf_*`. To unpack an export (*Data & Analysis → Export data → CSV*), run `python3 scripts/parse_qualtrics.py export.csv`. It writes `participants.csv` (one row each, with the paid week and bonus per part) and `weeks.csv` (one row per participant per week, full field names). Data is sent only when the game ends, so dropouts' weeks aren't saved. The `?return=` redirect still passes `cf_total` for other setups.
+**Results in Qualtrics.** Embedded-data values are capped at about 1,000 characters, so the game sends short fields (`qualtricsFields` in `shared/guess.js`): `cf_v` (6), `cf_total`, `cf_screened`, `cf_pid`, `cf_configs`, `cf_order`, `cf_roles`, `cf_paid`, `cf_quiz`, `cf_attention`, `cf_resumes`, `cf_start`, `cf_end`, and `cf_r01` … `cf_r28` (one round each, practice first, JSON with short keys). Newer layouts store them as `__js_cf_*`. `python3 scripts/parse_qualtrics.py export.csv` writes `participants.csv` and `rounds.csv`. Data is sent only when the game ends.
 
 **Hosting (Vercel).** `vercel.json` builds only this page (`npm run build:study1 --prefix client` → `client/dist-study1`). To set up, either:
 - In the Vercel dashboard, choose *Add New → Project* and import this GitHub repo. The settings come from `vercel.json`, so leave the root directory as the repo root.
@@ -114,15 +98,15 @@ After the first production deploy:
 
 **Open questions for Zhiwei** (built with the default noted):
 
-- The quiz's forwarding table (questions 4–6) is not the P3_S0 rule players get: in the quiz, "Always decrease" is never delivered in a low market; in P3_S0 it is. Built exactly as in quiz.pdf.
-- Quiz question 1 now says "Message from Mediator", to match the renamed screen.
-- The chance-the-market-is-high question is asked only under selective forwarding (layout doc). H3 compares beliefs with P3_B0 too; to ask it there, change `asksBelief` in `client/game/screens.jsx`.
-- Pay: one round per part, $2 − 2¢ × cost each, added up (up to $6). The per-block add-ons in the layout doc were worked out for the old B blocks.
-- Shipment range kept at −175…+175 for P1–P3.
+- **Check questions:** `guessing_quiz_and_answers.md` wasn't attached. Built with three placeholder score questions (target = 4 × actual; reporter loss; guesser loss) in `QUIZ` in `client/study1/guess.jsx`; the three post-study diagnostics aren't built yet.
+- **Screening:** failing the check twice ends the study, as before. The spec says strategic mistakes aren't exclusion grounds, but is silent on the basic score check.
+- **Attention check** kept from the old design (select a named card) after round 4 of part 2; the spec doesn't mention one.
+- **Role order** is a coin flip per part unless Qualtrics sets `roles`.
+- Sid's 2-player version (`shared/guessing.js`, the pair screens) predates the 6:29 PM update and still uses the earlier numbers.
 
 ```sh
-node --test shared/    # rules checked against the SPEC.md worked example
+node --test shared/    # rules checked against the spec's tables and worked examples
 cd client
-npm run dev:study1     # http://localhost:8855/study1.html?configs=P3_S0,P1_E0,P2_D0
+npm run dev:study1     # http://localhost:8855/study1.html?configs=C_Selective_R0,A_Delayed_R1,B_Basic_R0
 npm run build:study1   # static files in client/dist-study1/ (Vercel runs this itself; see Hosting above)
 ```

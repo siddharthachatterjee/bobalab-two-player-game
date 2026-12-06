@@ -65,6 +65,14 @@
                 "AnalyzeText": false
               },
               {
+                "Description": "roles",
+                "Type": "Recipient",
+                "Field": "roles",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
                 "Description": "cf_v",
                 "Type": "Recipient",
                 "Field": "cf_v",
@@ -108,6 +116,14 @@
                 "Description": "cf_order",
                 "Type": "Recipient",
                 "Field": "cf_order",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_roles",
+                "Type": "Recipient",
+                "Field": "cf_roles",
                 "VariableType": "String",
                 "DataVisibility": [],
                 "AnalyzeText": false
@@ -369,6 +385,22 @@
                 "AnalyzeText": false
               },
               {
+                "Description": "cf_r27",
+                "Type": "Recipient",
+                "Field": "cf_r27",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "cf_r28",
+                "Type": "Recipient",
+                "Field": "cf_r28",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
                 "Description": "__js_cf_v",
                 "Type": "Recipient",
                 "Field": "__js_cf_v",
@@ -412,6 +444,14 @@
                 "Description": "__js_cf_order",
                 "Type": "Recipient",
                 "Field": "__js_cf_order",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_roles",
+                "Type": "Recipient",
+                "Field": "__js_cf_roles",
                 "VariableType": "String",
                 "DataVisibility": [],
                 "AnalyzeText": false
@@ -671,6 +711,22 @@
                 "VariableType": "String",
                 "DataVisibility": [],
                 "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r27",
+                "Type": "Recipient",
+                "Field": "__js_cf_r27",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
+              },
+              {
+                "Description": "__js_cf_r28",
+                "Type": "Recipient",
+                "Field": "__js_cf_r28",
+                "VariableType": "String",
+                "DataVisibility": [],
+                "AnalyzeText": false
               }
             ]
           },
@@ -804,7 +860,7 @@
         "NextChoiceId": 4,
         "NextAnswerId": 1,
         "QuestionID": "QID1",
-        "QuestionJS": "Qualtrics.SurveyEngine.addOnload(function () {\n  var q = this;\n  var done = false;\n  q.hideNextButton();\n\n  // The game, full-window over the survey page. Piped text is filled in by Qualtrics.\n  var frame = document.createElement(\"iframe\");\n  frame.src = \"https://bobalab-crate-factory-game.vercel.app/?configs=\" + encodeURIComponent(\"${e://Field/configs}\") +\n    \"&pid=\" + encodeURIComponent(\"${e://Field/ResponseID}\");\n  frame.title = \"Crate Factory\";\n  frame.setAttribute(\"allow\", \"fullscreen\");\n  frame.style.cssText = \"position:fixed; top:0; left:0; width:100vw; height:100vh; border:0; \" +\n    \"z-index:2147483647; background:#f3f0e8;\";\n  document.body.appendChild(frame);\n\n  window.addEventListener(\"message\", function (e) {\n    // Only results from the game's own site, and only once.\n    if (e.origin !== \"https://bobalab-crate-factory-game.vercel.app\") return;\n    if (!e.data || e.data.source !== \"crate-factory\" || !e.data.fields || done) return;\n    done = true;\n    var f = e.data.fields;\n    for (var k in f) {\n      if (!/^cf_[a-z0-9_]+$/.test(k)) continue;\n      var v = String(f[k]);\n      // Classic layouts use setEmbeddedData; the New Survey Taking Experience uses setJSEmbeddedData (saved as __js_ fields).\n      try { Qualtrics.SurveyEngine.setEmbeddedData(k, v); } catch (err) {}\n      try { Qualtrics.SurveyEngine.setJSEmbeddedData(k, v); } catch (err) {}\n    }\n    if (frame.parentNode) frame.parentNode.removeChild(frame);\n    q.showNextButton();\n    q.clickNextButton();\n  });\n});"
+        "QuestionJS": "Qualtrics.SurveyEngine.addOnload(function () {\n  var q = this;\n  var done = false;\n  q.hideNextButton();\n\n  // The game, full-window over the survey page. Piped text is filled in by Qualtrics.\n  var frame = document.createElement(\"iframe\");\n  frame.src = \"https://bobalab-crate-factory-game.vercel.app/?configs=\" + encodeURIComponent(\"${e://Field/configs}\") +\n    \"&roles=\" + encodeURIComponent(\"${e://Field/roles}\") +\n    \"&pid=\" + encodeURIComponent(\"${e://Field/ResponseID}\");\n  frame.title = \"Crate Factory\";\n  frame.setAttribute(\"allow\", \"fullscreen\");\n  frame.style.cssText = \"position:fixed; top:0; left:0; width:100vw; height:100vh; border:0; \" +\n    \"z-index:2147483647; background:#f3f0e8;\";\n  document.body.appendChild(frame);\n\n  window.addEventListener(\"message\", function (e) {\n    // Only results from the game's own site, and only once.\n    if (e.origin !== \"https://bobalab-crate-factory-game.vercel.app\") return;\n    if (!e.data || e.data.source !== \"crate-factory\" || !e.data.fields || done) return;\n    done = true;\n    var f = e.data.fields;\n    for (var k in f) {\n      if (!/^cf_[a-z0-9_]+$/.test(k)) continue;\n      var v = String(f[k]);\n      // Classic layouts use setEmbeddedData; the New Survey Taking Experience uses setJSEmbeddedData (saved as __js_ fields).\n      try { Qualtrics.SurveyEngine.setEmbeddedData(k, v); } catch (err) {}\n      try { Qualtrics.SurveyEngine.setJSEmbeddedData(k, v); } catch (err) {}\n    }\n    if (frame.parentNode) frame.parentNode.removeChild(frame);\n    q.showNextButton();\n    q.clickNextButton();\n  });\n});"
       }
     },
     {
