@@ -15,9 +15,9 @@ export const ROLE = { reporter: "Reporter", guesser: "Guesser" };
 const otherRole = (r) => (r === "reporter" ? "guesser" : "reporter");
 
 export const TIMING_TEXT = {
-  early: "The state is announced before the message.",
-  delayed: "The state is announced after the message, before the guess.",
-  basic: "The state is shown only in the results.",
+  early: "The state is announced before reporting.",
+  delayed: "The state is announced between reporting and guessing.",
+  basic: "The state is announced only in the results.",
 };
 
 // ---------------------------------------------------------------- pieces
@@ -161,24 +161,51 @@ export function RuleTable({ block }) {
 
 export const RULE_TEXT = "The mediator can change the message before the guesser receives it. The rule depends on the state, as shown here.";
 
-// What is known about the state right now.
-function StateLine({ round, known }) {
-  if (known)
-    return (
-      <div className="rounded-xl bg-ink px-4 py-3 text-surface anim-fade-up">
-        <span className="text-[13px] opacity-75">📣 State announced: </span>
-        <b className="text-[18px]">
-          {STATE_NAME[round.state]}, s = {stateValue(round.block, round.state)}
-        </b>
-      </div>
-    );
+// The card (reporter) or the message received (guesser) with its numbers in each state,
+// then what is known about the state, with the references beside it (Zhiwei, Dec 2026).
+function Callout({ title, card, block, known, links }) {
   return (
-    <Card>
-      <span className="text-[14px] text-muted">State not announced. Before the message: </span>
-      <span className="text-[14px] font-medium tabular-nums text-ink">
-        Small, s = {stateValue(round.block, "small")} ({pctOf(STATE_P.small)}) · Large, s = {stateValue(round.block, "large")} ({pctOf(STATE_P.large)})
-      </span>
-    </Card>
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
+        <div className="w-full min-w-0 overflow-hidden rounded-xl border-2 border-accent bg-surface sm:w-auto sm:flex-1">
+          <table className="w-full text-[15px] tabular-nums">
+            <thead>
+              <tr className="bg-accent/10 text-left text-[12.5px] text-muted">
+                <th className="px-3 py-1.5 font-medium">{title}</th>
+                <th className="px-3 py-1.5 font-medium">Actual numbers and private targets for this card</th>
+              </tr>
+            </thead>
+            <tbody>
+              {["small", "large"].map((st, i) => (
+                <tr key={st} className={known && known !== st ? "opacity-35" : ""}>
+                  {i === 0 && (
+                    <td rowSpan={2} className="whitespace-nowrap px-3 py-2 align-middle font-mono text-[24px] font-semibold text-ink">
+                      “{cardName(card)}”
+                    </td>
+                  )}
+                  <td className={`px-3 py-1 text-ink ${known === st ? "bg-accent/10" : ""}`}>
+                    {STATE_NAME[st]}, s = {stateValue(block, st)}: <b className="text-[17px]">{sgn(actualNumber(block, st, card))}</b> /{" "}
+                    <b className="text-[17px]">{sgn(privateTarget(block, st, card))}</b>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {links}
+      </div>
+      <div className="text-[15px] text-ink">
+        {known ? (
+          <>
+            Current state: <b>{STATE_NAME[known]}, s = {stateValue(block, known)}</b>.
+          </>
+        ) : (
+          <>
+            State initial probabilities: <b>Small {pctOf(STATE_P.small)}; Large {pctOf(STATE_P.large)}</b>.
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -214,8 +241,8 @@ export function Round({ round: start, of, parts, last, onProgress, onDone }) {
   };
 
   const links = (
-    <div className="flex flex-wrap gap-x-5 gap-y-1">
-      <LinkBtn onClick={() => open("cards")}>Card reference</LinkBtn>
+    <div className="flex flex-row gap-x-5 gap-y-1 sm:flex-col">
+      <LinkBtn onClick={() => open("cards")}>View all cards</LinkBtn>
       {config.forwarding === "selective" && <LinkBtn onClick={() => open("rule")}>Forwarding rule</LinkBtn>}
     </div>
   );
@@ -232,7 +259,7 @@ export function Round({ round: start, of, parts, last, onProgress, onDone }) {
         {body}
       </div>
       {modal === "cards" && (
-        <Modal title="Card reference" onClose={() => setModal(null)}>
+        <Modal title="All cards" onClose={() => setModal(null)}>
           <p className="text-[15px] text-ink">
             Each card's actual number depends on the state s. The reporter's private target is 4 × its actual number.
           </p>
@@ -259,40 +286,7 @@ function Reporter({ round, config, links, onSend }) {
         <h2 className="text-[26px] font-semibold leading-tight tracking-tight text-ink">You're the reporter</h2>
         <p className="text-[15px] text-muted">You want their guess close to your target.</p>
       </div>
-      <Card className="border-2 border-accent">
-        <div className="flex items-baseline justify-between">
-          <Label>Your secret card</Label>
-          <span className="whitespace-nowrap font-mono text-[14px] text-muted">{cardName(round.card)}</span>
-        </div>
-        <table className="mt-1 w-full max-w-sm text-[18px] tabular-nums">
-          <thead>
-            <tr className="text-[13px] text-muted">
-              <th />
-              {["small", "large"].map((st) => (
-                <th key={st} className={`px-2 py-0.5 font-medium ${known === st ? "rounded-t bg-accent/15 text-ink" : known ? "opacity-35" : ""}`}>
-                  {STATE_NAME[st]} {known ? (known === st ? "· this round" : "") : `· ${pctOf(STATE_P[st])}`}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {[
-              ["Actual number", actualNumber, "text-up"],
-              ["Your target", privateTarget, "text-accent"],
-            ].map(([label, f, color]) => (
-              <tr key={label}>
-                <td className="pr-2 text-[15px] text-muted">{label}</td>
-                {["small", "large"].map((st) => (
-                  <td key={st} className={`px-2 py-0.5 text-center font-semibold ${color} ${known === st ? "bg-accent/15" : known ? "opacity-35" : ""}`}>
-                    {sgn(f(b, st, round.card))}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <div className="mt-2 text-[13px] text-muted">Your target is always four times your actual number.</div>
-      </Card>
+      <Callout title="Your secret card" card={round.card} block={b} known={known} links={links} />
 
       <div className="space-y-3">
         <h3 className="text-[20px] font-semibold text-ink">Which card do you say you have?</h3>
@@ -323,7 +317,6 @@ function Reporter({ round, config, links, onSend }) {
             </button>
           ))}
         </div>
-        {links}
       </div>
       <BigButton disabled={pick === null} onClick={() => onSend(pick)}>
         {pick === null ? "Pick a card to send" : `📨 Send “${cardName(pick)}”`}
@@ -333,24 +326,30 @@ function Reporter({ round, config, links, onSend }) {
 }
 
 function Guesser({ round, config, links, onGuess }) {
+  const [val, setVal] = useState(null); // the guess, once set by the slider or the box
   const [text, setText] = useState("");
   const [err, setErr] = useState("");
   // The program's report for its card, after forwarding: what the human sees.
   const delivered = deliver(config, round.state, programReport(config, round.state, round.card));
-  const value = text.trim().replace("−", "-");
-  const num = /^-?\d+$/.test(value) ? Number(value) : null;
   const known = knownAtGuess(config) ? round.state : null;
-  const nudge = (d) => {
-    const v = Math.max(GUESS_MIN, Math.min(GUESS_MAX, (num ?? 0) + d));
+  const fromSlider = (v) => {
+    setVal(v);
     setText(String(v));
     setErr("");
   };
+  const fromBox = (t) => {
+    setText(t);
+    setErr("");
+    const v = t.trim().replace("−", "-");
+    if (/^-?\d+$/.test(v) && Number(v) >= GUESS_MIN && Number(v) <= GUESS_MAX) setVal(Number(v));
+    else setVal(null);
+  };
   const submit = () => {
-    if (num === null || num < GUESS_MIN || num > GUESS_MAX) {
-      setErr(`Enter a whole number from −${-GUESS_MIN} to ${GUESS_MAX}.`);
+    if (val === null) {
+      setErr(`Choose a whole number from −${-GUESS_MIN} to ${GUESS_MAX}.`);
       return;
     }
-    onGuess(num);
+    onGuess(val);
   };
   return (
     <>
@@ -358,58 +357,45 @@ function Guesser({ round, config, links, onGuess }) {
         <h2 className="text-[26px] font-semibold leading-tight tracking-tight text-ink">You're the guesser</h2>
         <p className="text-[15px] text-muted">Guess the reporter's actual number.</p>
       </div>
-      <div className="flex items-start gap-3">
-        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ink text-[20px]" aria-hidden="true">
-          📨
-        </div>
-        <div className="rounded-2xl rounded-tl-sm border border-line bg-surface px-4 py-3">
-          <div className="text-[12px] text-muted">The reporter's message{config.forwarding === "selective" ? ", as delivered" : ""}</div>
-          <div className="font-mono text-[26px] font-semibold text-ink">“{cardName(delivered)}”</div>
-          <div className="text-[14px] text-muted tabular-nums">
-            {known
-              ? `= ${sgn(actualNumber(round.block, known, delivered))}`
-              : `= ${sgn(actualNumber(round.block, "small", delivered))} if Small · ${sgn(actualNumber(round.block, "large", delivered))} if Large`}
-          </div>
-        </div>
-      </div>
-      <StateLine round={round} known={known} />
+      <Callout title={config.forwarding === "selective" ? "Message received (as delivered)" : "Message received"} card={delivered} block={round.block} known={known} links={links} />
       <div className="space-y-2">
         <label htmlFor="guess" className="block text-[20px] font-semibold text-ink">
           Your guess
-          <span className="block text-[14px] font-normal text-muted">−30 to 30</span>
         </label>
-        {round.practice && <Tip>The card reference lists each card's actual number.</Tip>}
-        <div className="flex items-center gap-2">
-          {[-10, -1].map((d) => (
-            <button key={d} type="button" onClick={() => nudge(d)} className="h-14 w-11 shrink-0 rounded-xl border border-line bg-surface text-[15px] font-semibold text-ink hover:border-ink/40 sm:w-14 sm:text-[16px]">
-              {sgn(d)}
-            </button>
-          ))}
+        <div className="flex items-center gap-4">
+          <div className="min-w-0 flex-1">
+            <input
+              type="range"
+              min={GUESS_MIN}
+              max={GUESS_MAX}
+              step="1"
+              value={val ?? 0}
+              aria-label="Your guess, slider"
+              onChange={(e) => fromSlider(Number(e.target.value))}
+              className={`w-full accent-[#e2571e] ${val === null ? "opacity-40" : ""}`}
+            />
+            <div className="flex justify-between text-[12px] text-faint">
+              <span>−30</span>
+              <span>0</span>
+              <span>30</span>
+            </div>
+          </div>
           <input
             id="guess"
             type="text"
             autoComplete="off"
             placeholder="?"
             value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-              setErr("");
-            }}
+            onChange={(e) => fromBox(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && submit()}
-            className="h-14 min-w-0 flex-1 rounded-xl border-2 border-ink/30 bg-surface px-4 text-center font-mono text-[26px] font-semibold text-ink placeholder:text-[16px] placeholder:font-normal placeholder:text-faint focus:border-accent focus:outline-none"
+            className="h-14 w-24 shrink-0 rounded-xl border-2 border-ink/30 bg-surface px-2 text-center font-mono text-[26px] font-semibold text-ink placeholder:text-[16px] placeholder:font-normal placeholder:text-faint focus:border-accent focus:outline-none"
           />
-          {[1, 10].map((d) => (
-            <button key={d} type="button" onClick={() => nudge(d)} className="h-14 w-11 shrink-0 rounded-xl border border-line bg-surface text-[15px] font-semibold text-ink hover:border-ink/40 sm:w-14 sm:text-[16px]">
-              +{d}
-            </button>
-          ))}
         </div>
         <div className="min-h-5 text-[14px] text-down" role="alert">
           {err}
         </div>
-        {links}
       </div>
-      <BigButton onClick={submit}>🎯 Submit guess</BigButton>
+      <BigButton onClick={submit}>{val === null ? "🎯 Submit guess" : `🎯 Guess ${sgn(val)}`}</BigButton>
     </>
   );
 }
@@ -517,7 +503,7 @@ export function PartIntro({ part, parts, config, firstRole, onDone }) {
       </div>
       <p className="text-[16px] leading-relaxed text-ink">
         {TIMING_TEXT[config.timing]}
-        {config.forwarding === "selective" ? ` ${RULE_TEXT}` : ""}
+        {config.forwarding === "selective" ? ` In this part a mediator passes messages on. ${RULE_TEXT}` : ""}
         {config.suggestion && " You'll see an AI suggestion when you report."}
       </p>
       {config.forwarding === "selective" && (
@@ -579,16 +565,27 @@ export function Attention({ onDone }) {
 // ---------------------------------------------------------------- instructions
 
 // ---------------------------------------------------------------- how it works
-// Page 1 of the instructions: a four-step animated walkthrough of one round, with one
-// caption per step. Example from the spec: s = 12, card −10 + s, actual 2, target 8,
+// The instructions' walkthrough, in Zhiwei's order (Dec 2026 interface notes): the two
+// goals, the card and its two possibilities, one state drawn, the message, the guess.
+// Example: card −10 + s; Small s = 12 → true number 2, target 8; Large s = 14 → 4, 16;
 // guess 6 → guesser loses 16, reporter loses 4.
 
 const at = (v) => `${((v + 5) / 20) * 100}%`; // a zoomed-in stretch of the −30…30 line
 const WALK = [
-  { title: "The reporter gets a secret card", text: "The card has an actual number and a target. Both depend on the state, Small or Large, so the card shows both. The guesser can't see it." },
-  { title: "The state picks the column", text: "This round the state is Small, so the actual number is 2. The target is always four times the actual number: 8." },
-  { title: "The reporter sends a message", text: "It names a card. It doesn't have to be the true one." },
-  { title: "The guesser guesses the actual number", text: "Here the guess is 6. Each player loses the squared distance to their own number." },
+  {
+    title: "Two players, two goals",
+    text: "The guesser wants to guess the true number. But the reporter wants to trick the guesser into guessing a number that is 4 times the true number.",
+  },
+  {
+    title: "The reporter's secret card",
+    text: "Each card has two possibilities, one for each value of the state s: Small (75% chance) or Large (25% chance). The guesser can't see the card.",
+  },
+  { title: "One value of the state s is randomly chosen", text: "Here s = 12 (Small): the true number is 2 and the private target is 8." },
+  {
+    title: "The reporter chooses a message",
+    text: "It can report its true card or a different one. The guesser sees the delivered message, not the true card. In some parts a mediator can change the message on the way, by a rule you'll be shown.",
+  },
+  { title: "The guesser chooses a number", text: "Here the guess is 6. Each player loses the squared distance to their own number." },
 ];
 
 function Avatar({ label, emoji }) {
@@ -602,10 +599,20 @@ function Avatar({ label, emoji }) {
   );
 }
 
+function Goal({ label, value, tone }) {
+  return (
+    <div className={`rounded-xl border-2 bg-white px-3 py-1.5 text-center ${tone}`}>
+      <div className="text-[12px] text-muted">{label}</div>
+      <div className="text-[24px] font-bold tabular-nums">{value}</div>
+    </div>
+  );
+}
+
 function HowItWorks({ onDone }) {
   const [step, setStep] = useState(0);
   // Elements from earlier steps stay; the newest one animates.
   const anim = (n, cls) => (step === n ? cls : "");
+  const pick = step >= 2; // the state has been drawn: highlight Small
   return (
     <Shell kicker={`How to play · step ${step + 1} of ${WALK.length}`} title={WALK[step].title} wide>
       <div className="relative h-[370px] overflow-hidden rounded-2xl border border-line bg-surface sm:h-[300px]" aria-hidden="true">
@@ -616,56 +623,79 @@ function HowItWorks({ onDone }) {
           <Avatar label="Guesser" emoji="🎯" />
         </div>
 
-        {/* the card, under the reporter */}
-        <div key={`card-${step === 0}`} className={`absolute left-[6%] top-[112px] w-[200px] rounded-xl border-2 border-accent bg-white px-3 py-2 shadow-sm ${anim(0, "anim-deal")}`}>
-          <div className="flex items-baseline justify-between text-[11px] uppercase tracking-[0.06em] text-muted">
-            <span>Secret card</span>
-            <span className="whitespace-nowrap font-mono normal-case tracking-normal">−10 + s</span>
+        {/* step 1: the goals */}
+        {step === 0 && (
+          <div className="absolute inset-x-0 top-[112px] flex flex-wrap items-center justify-center gap-3 px-4 anim-fade-up">
+            <Goal label="True number" value="2" tone="border-line text-ink" />
+            <Goal label="Guesser's goal" value="2" tone="border-up text-up" />
+            <Goal label="Reporter's private target" value="8" tone="border-accent text-accent" />
           </div>
-          <table className="mt-1 w-full text-[17px] tabular-nums">
-            <thead>
-              <tr className="text-[12px] text-muted">
-                <th />
-                <th className={`rounded-t px-1 font-medium ${step >= 1 ? "bg-accent/15 text-ink" : ""}`}>Small</th>
-                <th className={`px-1 font-medium ${step >= 1 ? "opacity-35" : ""}`}>Large</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td className="pr-1 text-muted">Actual</td>
-                <td className={`px-1 text-center font-semibold text-up ${step >= 1 ? "bg-accent/15" : ""}`}>2</td>
-                <td className={`px-1 text-center font-semibold text-up ${step >= 1 ? "opacity-35" : ""}`}>4</td>
-              </tr>
-              <tr>
-                <td className="pr-1 text-muted">Target</td>
-                <td className={`rounded-b px-1 text-center font-semibold text-accent ${step >= 1 ? "bg-accent/15" : ""}`}>8</td>
-                <td className={`px-1 text-center font-semibold text-accent ${step >= 1 ? "opacity-35" : ""}`}>16</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        )}
+
+        {/* the card, under the reporter */}
+        {step >= 1 && (
+          <div key={`card-${step === 1}`} className={`absolute left-[6%] top-[112px] w-[280px] rounded-xl border-2 border-accent bg-white px-3 py-2 shadow-sm ${anim(1, "anim-deal")}`}>
+            <div className="flex items-baseline justify-between text-[11px] uppercase tracking-[0.06em] text-muted">
+              <span>Secret card</span>
+              <span className="whitespace-nowrap font-mono text-[13px] normal-case tracking-normal text-ink">−10 + s</span>
+            </div>
+            <table className="mt-1 w-full text-[16px] tabular-nums">
+              <thead>
+                <tr className="text-[11.5px] text-muted">
+                  <th />
+                  <th className={`whitespace-nowrap rounded-t px-1 font-medium ${pick ? "bg-accent/15 text-ink" : ""}`}>
+                    Small 75%
+                    <div className="font-normal">s = 12</div>
+                  </th>
+                  <th className={`whitespace-nowrap px-1 font-medium ${pick ? "opacity-35" : ""}`}>
+                    Large 25%
+                    <div className="font-normal">s = 14</div>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td className="whitespace-nowrap pr-1 text-[13px] text-muted">True number</td>
+                  <td className={`px-1 text-center font-semibold text-up ${pick ? "bg-accent/15" : ""}`}>2</td>
+                  <td className={`px-1 text-center font-semibold text-up ${pick ? "opacity-35" : ""}`}>4</td>
+                </tr>
+                <tr>
+                  <td className="whitespace-nowrap pr-1 text-[13px] text-muted">Private target</td>
+                  <td className={`rounded-b px-1 text-center font-semibold text-accent ${pick ? "bg-accent/15" : ""}`}>8</td>
+                  <td className={`px-1 text-center font-semibold text-accent ${pick ? "opacity-35" : ""}`}>16</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* the state draw */}
+        {step === 2 && (
+          <div className="absolute right-[6%] top-[130px] rounded-xl bg-ink px-4 py-2 text-[18px] font-semibold text-surface anim-fade-up">
+            🎲 s = 12 · Small
+          </div>
+        )}
 
         {/* the message, flying to the guesser */}
-        {step >= 2 && (
-          <div key={`msg-${step === 2}`} className={`absolute top-[40px] whitespace-nowrap rounded-2xl border border-line bg-ink px-4 py-2 font-mono text-[20px] font-semibold text-surface ${step === 2 ? "anim-fly" : ""}`} style={{ right: "calc(6% + 72px)" }}>
+        {step >= 3 && (
+          <div key={`msg-${step === 3}`} className={`absolute top-[40px] whitespace-nowrap rounded-2xl border border-line bg-ink px-4 py-2 font-mono text-[20px] font-semibold text-surface ${step === 3 ? "anim-fly" : ""}`} style={{ right: "calc(6% + 72px)" }}>
             “−10 + s”
           </div>
         )}
 
         {/* the number line */}
-        {step >= 3 && (
-          <div className="absolute bottom-6 left-[8%] right-[8%] h-[110px] sm:left-[47%]">
+        {step >= 4 && (
+          <div className="absolute bottom-6 left-[8%] right-[8%] h-[110px] sm:left-[58%]">
             <div className="absolute inset-x-0 top-[62px] h-1 rounded-full bg-line" />
             {[-5, 0, 5, 10, 15].map((v) => (
               <span key={v} className="absolute top-[72px] -translate-x-1/2 text-[12px] text-faint" style={{ left: at(v) }}>
                 {v < 0 ? `−${-v}` : v}
               </span>
             ))}
-            {/* distances: guess→actual (guesser) above, guess→target (reporter) below */}
             <div className="absolute top-[44px] h-2 rounded-full bg-up/70 anim-grow delay-2" style={{ left: at(2), width: `calc(${at(6)} - ${at(2)})` }} />
             <div className="absolute top-[78px] h-2 rounded-full bg-accent/70 anim-grow delay-2" style={{ left: at(6), width: `calc(${at(8)} - ${at(6)})` }} />
             <span className="absolute top-[8px] -translate-x-1/2 whitespace-nowrap text-[13px] font-semibold text-up anim-fade-up delay-1" style={{ left: at(2) }}>
-              actual 2
+              true 2
             </span>
             <span className="absolute top-[90px] whitespace-nowrap text-[13px] font-semibold text-accent anim-fade-up delay-1" style={{ left: at(8) }}>
               target 8
@@ -679,14 +709,14 @@ function HowItWorks({ onDone }) {
       </div>
 
       <p className="text-[17px] leading-relaxed text-ink">{WALK[step].text}</p>
-      {step === 3 && (
+      {step === 4 && (
         <div className="grid gap-3 sm:grid-cols-2 anim-fade-up delay-3">
           <Card>
-            <div className="text-[15px] font-semibold text-ink">🎯 Guesser loses (guess − actual)²</div>
+            <div className="text-[15px] font-semibold text-ink">🎯 Guesser loses (guess − true number)²</div>
             <div className="font-mono text-[16px] text-ink">(6 − 2)² = 16</div>
           </Card>
           <Card>
-            <div className="text-[15px] font-semibold text-ink">📨 Reporter loses (guess − target)²</div>
+            <div className="text-[15px] font-semibold text-ink">📨 Reporter loses (guess − private target)²</div>
             <div className="font-mono text-[16px] text-ink">(6 − 8)² = 4</div>
           </Card>
         </div>
@@ -777,7 +807,7 @@ export function Instructions({ parts, onDone }) {
         </Card>
       </div>
       <p className="text-[15px] leading-relaxed text-muted">
-        Next: 4 practice rounds (they don't count), then 3 quick questions.
+        Next: 4 practice rounds (they don't count), then 6 quick questions.
       </p>
     </Shell>
   );
@@ -798,58 +828,120 @@ export function PracticeIntro({ onDone }) {
 }
 
 // ---------------------------------------------------------------- the check
-// Three basic score questions (placeholders until Zhiwei's guessing_quiz_and_answers.md;
-// the spec says to check actual number vs target and how a distance becomes points).
+// Zhiwei's six questions (guessing_quiz_and_answers.md, Dec 2026), all on one page after
+// practice and before the paid rounds. One submission, then each answer is marked with
+// its explanation. Answers are recorded; nobody is screened out (open question for
+// Zhiwei: the spec says strategic mistakes are outcomes, not exclusion rules).
 
 export const QUIZ = [
-  { q: "A reporter's actual number is 3. What is its private target?", options: ["3", "7", "12"], answer: 2 },
   {
-    q: "You're the reporter. Your actual number is 2 and your target is 8. The other player guesses 6. How many points do you lose?",
-    options: ["4", "16", "36"],
+    q: "You are the reporter. Your actual number is −2, so your private target is −8. The other player guesses −6. How many points do you lose?",
+    options: ["4", "16", "36", "0"],
     answer: 0,
+    why: "Reporter loss uses the private target: (−6 − (−8))² = 4.",
   },
   {
-    q: "You're the guesser. The reporter's actual number is 2. You guess 6. How many points do you lose?",
-    options: ["4", "16", "36"],
+    q: "You are the guesser. You choose 6. The reporter's actual number is 2 and its private target is 8. How many points do you lose?",
+    options: ["4", "16", "36", "0"],
     answer: 1,
+    why: "Guesser loss uses the actual number: (6 − 2)² = 16. The reporter's private target does not determine your points.",
+  },
+  {
+    q: "Your actual card is −10 + s and the announced state is 12, so your actual number is 2. You send the claim 10 + s instead. What changes?",
+    options: [
+      "Your actual number becomes 22.",
+      "Your private card becomes 10 + s.",
+      "The message changes, but your actual card, actual number, and private target do not.",
+      "The state changes.",
+    ],
+    answer: 2,
+    why: "Reporting affects what the guesser receives, not your card or the numbers you're scored on.",
+  },
+  {
+    q: "In a part where the state is announced after the reporter sends a message and before the guesser chooses a number, what can the reporter use when choosing its message?",
+    options: [
+      "Its card, both possible outcomes, and the Small/Large probabilities, but not the realized state.",
+      "The realized state, because it will be announced later.",
+      "The guesser's final choice.",
+      "Only the name of the part.",
+    ],
+    answer: 0,
+    why: "An announcement later in the round doesn't make that information available when reporting.",
+  },
+  {
+    q: "You receive −10 + s. Using the forwarding rule above, what can you conclude from the rule alone?",
+    options: [
+      "The actual card must be −10 + s.",
+      "The state must be Small.",
+      "The state is Large, and the original claim was 10 + s or −10 + s; the rule alone does not prove the actual card.",
+      "All four original claims are possible in both states.",
+    ],
+    answer: 2,
+    why: "Only Large-state claims 10 + s and −10 + s are delivered as −10 + s. The actual card isn't identified, because reporters can misreport.",
+    rule: true,
+  },
+  {
+    q: "You are the guesser. The reporter's actual card is −10 + s. Before guessing, you know s can be 4 (75%) or 14 (25%). You guess 2. The state is then revealed to be s = 14. How many points do you lose?",
+    options: ["4", "64", "49", "196"],
+    answer: 0,
+    why: "The actual number is −10 + 14 = 4, so the loss is (2 − 4)² = 4. Points use the state that actually occurred, not an average.",
   },
 ];
+const LETTERS = ["A", "B", "C", "D"];
 
-export function Quiz({ attempt, onSubmit }) {
+export function Quiz({ onSubmit }) {
   const [answers, setAnswers] = useState(QUIZ.map(() => null));
-  const [wrong, setWrong] = useState(null);
-  const submit = () => {
-    const w = QUIZ.map((x, k) => answers[k] !== x.answer);
-    const correct = !w.some(Boolean);
-    if (!correct && attempt === 0) setWrong(w);
-    onSubmit({ correct, answers, wrong: w });
-  };
+  const [checked, setChecked] = useState(false);
+  const wrong = QUIZ.map((x, k) => answers[k] !== x.answer);
+  const score = wrong.filter((w) => !w).length;
   return (
-    <Shell kicker={`Quick check${attempt > 0 ? " · second try" : ""}`} title="Three questions before the real rounds">
-      {wrong && <p className="rounded-lg bg-down/10 px-3 py-2 text-[15px] text-ink">Not quite. The questions marked below need another look; you have one more try.</p>}
+    <Shell kicker={checked ? `Quick questions · ${score} of ${QUIZ.length} right` : "Quick questions"} title={checked ? "Here are the answers" : "Six questions before the real rounds"} wide>
       {QUIZ.map((x, k) => (
-        <fieldset key={k} className={`space-y-2 rounded-xl border bg-surface px-4 py-3 ${wrong?.[k] ? "border-down" : "border-line"}`}>
+        <fieldset key={k} className={`space-y-2 rounded-xl border bg-surface px-4 py-3 ${checked ? (wrong[k] ? "border-down" : "border-up") : "border-line"}`}>
           <legend className="sr-only">Question {k + 1}</legend>
+          {x.rule && (
+            <div className="rounded-lg bg-paper px-2 py-1">
+              <RuleTable block="C" />
+            </div>
+          )}
           <p className="text-[16px] font-medium text-ink">
             {k + 1}. {x.q}
           </p>
-          <div className="flex flex-wrap gap-2">
-            {x.options.map((o, j) => (
-              <button
-                key={j}
-                type="button"
-                onClick={() => setAnswers((prev) => prev.map((a, i) => (i === k ? j : a)))}
-                className={`h-11 min-w-16 rounded-full border-2 px-4 font-mono text-[16px] ${answers[k] === j ? "border-accent bg-accent/10" : "border-line"}`}
-              >
-                {o}
-              </button>
-            ))}
+          <div className="grid gap-2">
+            {x.options.map((o, j) => {
+              const chosen = answers[k] === j;
+              const right = checked && j === x.answer;
+              return (
+                <button
+                  key={j}
+                  type="button"
+                  disabled={checked}
+                  onClick={() => setAnswers((prev) => prev.map((a, i) => (i === k ? j : a)))}
+                  className={`flex items-start gap-2 rounded-lg border-2 px-3 py-2 text-left text-[15px] text-ink ${
+                    right ? "border-up bg-up/10" : chosen ? (checked ? "border-down bg-down/10" : "border-accent bg-accent/10") : "border-line"
+                  }`}
+                >
+                  <b className="w-4 shrink-0">{LETTERS[j]}</b>
+                  <span>{o}</span>
+                </button>
+              );
+            })}
           </div>
+          {checked && (
+            <p className={`text-[14px] ${wrong[k] ? "text-down" : "text-up"}`}>
+              {wrong[k] ? "Not quite. " : "Right. "}
+              <span className="text-ink">{x.why}</span>
+            </p>
+          )}
         </fieldset>
       ))}
-      <BigButton disabled={answers.some((a) => a === null)} onClick={submit}>
-        {answers.some((a) => a === null) ? "Answer all three" : "Check my answers"}
-      </BigButton>
+      {checked ? (
+        <BigButton onClick={() => onSubmit({ correct: score === QUIZ.length, score, answers, wrong })}>Continue to the real rounds</BigButton>
+      ) : (
+        <BigButton disabled={answers.some((a) => a === null)} onClick={() => setChecked(true)}>
+          {answers.some((a) => a === null) ? "Answer all six" : "Check my answers"}
+        </BigButton>
+      )}
     </Shell>
   );
 }

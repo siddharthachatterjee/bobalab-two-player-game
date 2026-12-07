@@ -3,7 +3,7 @@
 // ./guess.jsx.
 //
 // Session: instructions (2 pages) → 4 practice rounds (A-Early, Small announced; reporter
-// twice, then guesser twice) → 3-question check (two tries) → 3 parts, one per parameter
+// twice, then guesser twice) → Zhiwei's six questions (answers recorded, no screening) → 3 parts, one per parameter
 // block (A, B, C) in random order, 8 rounds each: 4 in one role, then 4 in the other.
 // Each part keeps one configuration of its block, drawn with the spec's allocation. Pay:
 // $6 plus one reporter round and one guesser round per part, picked at random.
@@ -158,18 +158,16 @@ function App() {
   else if (phase === "quiz")
     screen = (
       <Quiz
-        attempt={log.current.quiz.length}
         onSubmit={(a) => {
-          log.current.quiz.push({ correct: a.correct, answers: a.answers });
-          if (a.correct) setPhase("paidIntro");
-          else if (log.current.quiz.length >= 2) finish(true);
-          else redraw((x) => x + 1); // second try
+          // Zhiwei's six questions: answers recorded, nobody screened out.
+          log.current.quiz.push({ correct: a.correct, score: a.score, answers: a.answers });
+          setPhase("paidIntro");
         }}
       />
     );
   else if (phase === "paidIntro")
     screen = (
-      <Shell kicker="Check passed" title="Now the paid rounds" button="See part 1" onNext={() => setPhase("partIntro")}>
+      <Shell kicker="Practice done" title="Now the real rounds" button="See part 1" onNext={() => setPhase("partIntro")}>
         <p className="text-[16px] leading-relaxed text-ink">
           {PARTS} part{PARTS > 1 ? "s" : ""} of 8 rounds. Each part starts with its own numbers and rules. In each part, one reporter
           round and one guesser round are picked at random for your bonus.
