@@ -304,16 +304,11 @@ function Reporter({ round, config, links, onSend }) {
               role="radio"
               aria-checked={pick === k}
               onClick={() => setPick(k)}
-              className={`flex flex-col items-center justify-center rounded-2xl border-2 px-2 py-2.5 transition ${
+              className={`flex h-16 flex-col items-center justify-center rounded-2xl border-2 px-2 transition ${
                 pick === k ? "border-accent bg-accent/10 text-ink" : "border-line bg-surface text-ink hover:border-ink/40"
               }`}
             >
-              <span className="whitespace-nowrap font-mono text-[20px] font-semibold">{cardName(k)}</span>
-              <span className="text-[13px] text-muted tabular-nums">
-                {known
-                  ? `= ${sgn(actualNumber(b, known, k))}`
-                  : `= ${sgn(actualNumber(b, "small", k))} if Small · ${sgn(actualNumber(b, "large", k))} if Large`}
-              </span>
+              <span className="whitespace-nowrap font-mono text-[22px] font-semibold">{cardName(k)}</span>
             </button>
           ))}
         </div>
